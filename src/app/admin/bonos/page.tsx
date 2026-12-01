@@ -46,23 +46,25 @@ export default async function BonosPage({ searchParams }: { searchParams: Promis
     <AdminShell activeHref="/admin/bonos" userName={profile?.full_name ?? "Sin nombre"} userRole={session.role}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-2xl text-admin-ink">Bonos semanales</h1>
-        {isAdmin && (
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/admin/bonos/reporte?mes=${month}`} target="_blank" className="rounded-full border border-admin-border px-5 py-2.5 text-[0.85rem] font-semibold text-admin-ink">
-              Imprimir
-            </Link>
-            <Link href={`/admin/bonos/metas?mes=${month}`} className="rounded-full border border-admin-border px-5 py-2.5 text-[0.85rem] font-semibold text-admin-ink">
-              Configurar metas
-            </Link>
-            <RecalculateMonthButton month={month} />
-            <Link
-              href={`/admin/bonos/nuevo?mes=${month}`}
-              className="rounded-full bg-admin-primary px-5 py-2.5 text-[0.85rem] font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.97]"
-            >
-              + Calcular semana
-            </Link>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/admin/bonos/reporte?mes=${month}`} target="_blank" className="rounded-full border border-admin-border px-5 py-2.5 text-[0.85rem] font-semibold text-admin-ink">
+            Imprimir
+          </Link>
+          {isAdmin && (
+            <>
+              <Link href={`/admin/bonos/metas?mes=${month}`} className="rounded-full border border-admin-border px-5 py-2.5 text-[0.85rem] font-semibold text-admin-ink">
+                Configurar metas
+              </Link>
+              <RecalculateMonthButton month={month} />
+              <Link
+                href={`/admin/bonos/nuevo?mes=${month}`}
+                className="rounded-full bg-admin-primary px-5 py-2.5 text-[0.85rem] font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.97]"
+              >
+                + Calcular semana
+              </Link>
+            </>
+          )}
+        </div>
       </div>
       <p className="mt-1.5 text-[0.86rem] text-admin-ink-soft">Pirámide de cuatro niveles; una falta elimina solamente el bono de esa semana.</p>
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
-import { requireAdminSession } from "@/lib/admin-auth";
+import { requireSession } from "@/lib/admin-auth";
 import { mexicoCityToday } from "@/lib/dates";
 import { listProfiles } from "@/lib/profiles";
 import { listBonusTiers, listBonusWeeks, earnedBonus, targetForWeek } from "@/lib/bonuses";
@@ -21,12 +21,15 @@ function monthLabel(month: string) {
 }
 
 export default async function ReporteBonosPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  await requireAdminSession();
+  const session = await requireSession();
+  const isAdmin = session.role === "admin";
   const { mes } = await searchParams;
   const month = mes || mexicoCityToday().slice(0, 7);
 
-  const [employees, weeksDesc, tiers] = await Promise.all([listProfiles(), listBonusWeeks(month), listBonusTiers(month)]);
+  const [employees, allWeeksDesc, tiers] = await Promise.all([listProfiles(), listBonusWeeks(month), listBonusTiers(month)]);
   const nameById = new Map(employees.map((e) => [e.id, e.full_name]));
+  // Una vendedora solo puede imprimir su propio reporte — nunca el de su compañera de turno.
+  const weeksDesc = isAdmin ? allWeeksDesc : allWeeksDesc.filter((w) => w.employee_id === session.uid);
   const weeks = [...weeksDesc].sort((a, b) => a.week - b.week || a.employee_id.localeCompare(b.employee_id));
 
   const totalEarned = weeks.reduce((s, w) => s + earnedBonus(w, tiers), 0);
