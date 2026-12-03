@@ -1,0 +1,195 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { deleteVacationRecordAction } from "@/app/admin/vacaciones/actions";
+import { VacationRecordModal } from "@/components/admin/VacationRecordModal";
+
+function fmtMoney(n: number) {
+  return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+}
+
+function fmtDate(v: string) {
+  return new Date(`${v}T12:00:00`).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+interface Money {
+  base: number;
+  prima: number;
+  total: number;
+}
+
+export interface EmployeeVacationRow {
+  employeeId: string;
+  fullName: string;
+  shift: string;
+  hireDate: string | null;
+  dailyRate: number;
+  years: number;
+  daysThisAnniversary: number;
+  daysAvailable: number;
+  pendingPay: Money;
+  aguinaldo: { daysWorkedThisYear: number; proportionalDays: number; amount: number };
+  records: { id: string; startDate: string; endDate: string; days: number; pay: Money }[];
+}
+
+export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; year: number }) {
+  const router = useRouter();
+  const [modalFor, setModalFor] = useState<EmployeeVacationRow | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [, startTransition] = useTransition();
+
+  function runDelete(id: string) {
+    setBusy(true);
+    startTransition(async () => {
+      await deleteVacationRecordAction(id);
+      setBusy(false);
+      setDeletingId(null);
+      router.refresh();
+    });
+  }
+
+  if (rows.length === 0) {
+    return <p className="mt-6 rounded-2xl border border-admin-border bg-admin-surface px-5 py-8 text-center text-admin-ink-soft">Sin empleadas activas.</p>;
+  }
+
+  return (
+    <>
+      <section className="mt-6 overflow-hidden rounded-2xl border border-admin-border bg-admin-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[0.85rem]">
+            <thead>
+              <tr className="border-b border-admin-border text-admin-ink-soft">
+                <th className="px-4 py-3 font-medium">Empleada</th>
+                <th className="px-4 py-3 font-medium">Ingreso</th>
+                <th className="px-4 py-3 text-right font-medium">Antigüedad</th>
+                <th className="px-4 py-3 text-right font-medium">Días disponibles</th>
+                <th className="px-4 py-3 text-right font-medium">Pago si toma todos</th>
+                <th className="px-4 py-3 text-right font-medium">Aguinaldo {year}</th>
+                <th className="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <RowGroup
+                  key={row.employeeId}
+                  row={row}
+                  expanded={expandedId === row.employeeId}
+                  onToggleExpand={() => setExpandedId(expandedId === row.employeeId ? null : row.employeeId)}
+                  onRegister={() => setModalFor(row)}
+                  deletingId={deletingId}
+                  onAskDelete={setDeletingId}
+                  onConfirmDelete={runDelete}
+                  busy={busy}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {modalFor && (
+        <VacationRecordModal
+          employeeId={modalFor.employeeId}
+          fullName={modalFor.fullName}
+          dailyRate={modalFor.dailyRate}
+          daysAvailable={modalFor.daysAvailable}
+          onClose={() => setModalFor(null)}
+          onSaved={() => {
+            setModalFor(null);
+            router.refresh();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function RowGroup({
+  row,
+  expanded,
+  onToggleExpand,
+  onRegister,
+  deletingId,
+  onAskDelete,
+  onConfirmDelete,
+  busy,
+}: {
+  row: EmployeeVacationRow;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onRegister: () => void;
+  deletingId: string | null;
+  onAskDelete: (id: string | null) => void;
+  onConfirmDelete: (id: string) => void;
+  busy: boolean;
+}) {
+  return (
+    <>
+      <tr className="border-b border-admin-border">
+        <td className="px-4 py-3">
+          <span className="font-semibold text-admin-ink">{row.fullName}</span>
+          <p className="text-[0.76rem] text-admin-ink-soft">{row.shift}</p>
+        </td>
+        <td className="px-4 py-3 text-admin-ink-soft">{row.hireDate ? fmtDate(row.hireDate) : "—"}</td>
+        <td className="px-4 py-3 text-right text-admin-ink-soft">{row.years} año{row.years === 1 ? "" : "s"}</td>
+        <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.daysAvailable}</td>
+        <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.pendingPay.total)}</td>
+        <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.aguinaldo.amount)}</td>
+        <td className="px-4 py-3">
+          <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+            <button type="button" onClick={onToggleExpand} className="text-[0.8rem] font-semibold text-admin-ink-soft hover:underline">
+              {expanded ? "Ocultar historial" : "Historial"} ({row.records.length})
+            </button>
+            <button type="button" onClick={onRegister} className="rounded-full bg-admin-primary px-4 py-1.5 text-[0.8rem] font-semibold text-white">
+              Registrar
+            </button>
+          </div>
+        </td>
+      </tr>
+      {expanded && (
+        <tr className="border-b border-admin-border bg-admin-bg/40">
+          <td colSpan={7} className="px-4 py-3">
+            {row.records.length === 0 ? (
+              <p className="text-[0.82rem] text-admin-ink-soft">Sin vacaciones registradas todavía.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {row.records.map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-admin-border bg-admin-surface px-3 py-2 text-[0.82rem]">
+                    <span className="text-admin-ink">
+                      {fmtDate(r.startDate)} al {fmtDate(r.endDate)} &middot; {r.days} días &middot;{" "}
+                      <span className="font-data tabular-nums font-semibold">{fmtMoney(r.pay.total)}</span>
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <Link href={`/admin/vacaciones/${r.id}/imprimir`} target="_blank" className="font-semibold text-admin-primary hover:underline">
+                        Imprimir
+                      </Link>
+                      {deletingId === r.id ? (
+                        <span className="flex items-center gap-2">
+                          <span className="text-admin-bad-text">¿Borrar?</span>
+                          <button type="button" disabled={busy} onClick={() => onConfirmDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline disabled:opacity-60">
+                            Sí
+                          </button>
+                          <button type="button" onClick={() => onAskDelete(null)} className="text-admin-ink-soft hover:underline">
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <button type="button" onClick={() => onAskDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline">
+                          Borrar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}

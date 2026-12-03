@@ -594,6 +594,25 @@ const TUTORIALS: TutorialContent[] = [
     ],
   },
   {
+    slug: "vacaciones",
+    moduleKey: "/admin/vacaciones",
+    title: "Cómo usar Vacaciones y aguinaldo",
+    section: "Personal",
+    audience: "Administración",
+    summary: "Días de vacaciones disponibles y aguinaldo estimado de cada empleada, calculados con su fecha de ingreso y salario diario.",
+    minutes: 2,
+    steps: [
+      {
+        title: "Días disponibles, pago y aguinaldo",
+        body: "Menú ☰ → Personal → “Vacaciones y aguinaldo”. Usa los mínimos de la Ley Federal del Trabajo vigente: la tabla de días por antigüedad (“Vacaciones dignas”, desde 2023), 25% de prima vacacional y 15 días de aguinaldo proporcional a lo trabajado en el año — si la farmacia paga más que eso, se puede ajustar. “Días disponibles” ya resta lo que haya registrado como tomado. “Registrar” captura un periodo tomado y genera un formato para imprimir y firmar; “Imprimir aguinaldo” saca de un jalón el cálculo de todo el equipo.",
+        imageDesktop: "/tutoriales/vacaciones-01-lista-desktop.png",
+        imageDesktopWidth: 2560,
+        imageDesktopHeight: 1800,
+        imageAlt: "Vacaciones y aguinaldo con la tabla por empleada y el botón de registrar",
+      },
+    ],
+  },
+  {
     slug: "inventario",
     moduleKey: "/admin/inventario",
     title: "Cómo usar Inventario",

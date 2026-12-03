@@ -56,6 +56,7 @@ export const NAV_STRUCTURE: NavEntryDef[] = [
     leaf("/admin/bonos", "Bonos semanales", "IconBonoSemanal", true),
     leaf("/admin/empleados", "Empleados", "IconEmpleados", true),
     leaf("/admin/sueldos", "Sueldos y salarios", "IconSueldos", true),
+    leaf("/admin/vacaciones", "Vacaciones y aguinaldo", "IconCalendario", true),
   ]),
   group("mercancia", "Mercancía", "IconMercancia", [
     leaf("/admin/inventario", "Inventario", "IconInventario", true),
