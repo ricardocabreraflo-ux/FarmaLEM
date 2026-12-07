@@ -20,6 +20,15 @@ interface Money {
   total: number;
 }
 
+interface ProportionalVacation {
+  anniversaryDate: string;
+  entitledDaysAtAnniversary: number;
+  daysElapsedInCycle: number;
+  cycleLengthDays: number;
+  proportionalDays: number;
+  pay: Money;
+}
+
 export interface EmployeeVacationRow {
   employeeId: string;
   fullName: string;
@@ -31,6 +40,7 @@ export interface EmployeeVacationRow {
   daysAvailable: number;
   pendingPay: Money;
   aguinaldo: { daysWorkedThisYear: number; proportionalDays: number; amount: number };
+  proportionalVacation: ProportionalVacation | null;
   records: { id: string; startDate: string; endDate: string; days: number; pay: Money }[];
 }
 
@@ -142,7 +152,7 @@ function RowGroup({
         <td className="px-4 py-3">
           <div className="flex items-center justify-end gap-3 whitespace-nowrap">
             <button type="button" onClick={onToggleExpand} className="text-[0.8rem] font-semibold text-admin-ink-soft hover:underline">
-              {expanded ? "Ocultar historial" : "Historial"} ({row.records.length})
+              {expanded ? "Ocultar cálculo" : "Ver cálculo"}
             </button>
             <button type="button" onClick={onRegister} className="rounded-full bg-admin-primary px-4 py-1.5 text-[0.8rem] font-semibold text-white">
               Registrar
@@ -152,41 +162,90 @@ function RowGroup({
       </tr>
       {expanded && (
         <tr className="border-b border-admin-border bg-admin-bg/40">
-          <td colSpan={7} className="px-4 py-3">
-            {row.records.length === 0 ? (
-              <p className="text-[0.82rem] text-admin-ink-soft">Sin vacaciones registradas todavía.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {row.records.map((r) => (
-                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-admin-border bg-admin-surface px-3 py-2 text-[0.82rem]">
-                    <span className="text-admin-ink">
-                      {fmtDate(r.startDate)} al {fmtDate(r.endDate)} &middot; {r.days} días &middot;{" "}
-                      <span className="font-data tabular-nums font-semibold">{fmtMoney(r.pay.total)}</span>
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <Link href={`/admin/vacaciones/${r.id}/imprimir`} target="_blank" className="font-semibold text-admin-primary hover:underline">
-                        Imprimir
-                      </Link>
-                      {deletingId === r.id ? (
-                        <span className="flex items-center gap-2">
-                          <span className="text-admin-bad-text">¿Borrar?</span>
-                          <button type="button" disabled={busy} onClick={() => onConfirmDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline disabled:opacity-60">
-                            Sí
-                          </button>
-                          <button type="button" onClick={() => onAskDelete(null)} className="text-admin-ink-soft hover:underline">
-                            No
-                          </button>
-                        </span>
-                      ) : (
-                        <button type="button" onClick={() => onAskDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline">
-                          Borrar
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+          <td colSpan={7} className="px-4 py-4">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="rounded-xl border border-admin-border bg-admin-surface p-3.5 text-[0.82rem]">
+                <h4 className="font-semibold text-admin-ink">Cómo se calculó el aguinaldo</h4>
+                <ul className="mt-1.5 flex flex-col gap-1 text-admin-ink-soft">
+                  <li>
+                    Días trabajados en el año: <b className="text-admin-ink">{row.aguinaldo.daysWorkedThisYear}</b> de 365
+                  </li>
+                  <li>
+                    Proporcional: {row.aguinaldo.daysWorkedThisYear} ÷ 365 &times; 15 días ={" "}
+                    <b className="font-data tabular-nums text-admin-ink">{row.aguinaldo.proportionalDays.toFixed(2)} días</b>
+                  </li>
+                  <li>
+                    Monto: {row.aguinaldo.proportionalDays.toFixed(2)} &times; {fmtMoney(row.dailyRate)} ={" "}
+                    <b className="font-data tabular-nums text-admin-ink">{fmtMoney(row.aguinaldo.amount)}</b>
+                  </li>
+                </ul>
               </div>
-            )}
+
+              <div className="rounded-xl border border-admin-border bg-admin-surface p-3.5 text-[0.82rem]">
+                <h4 className="font-semibold text-admin-ink">Vacaciones proporcionales a hoy</h4>
+                {row.proportionalVacation ? (
+                  <ul className="mt-1.5 flex flex-col gap-1 text-admin-ink-soft">
+                    <li>
+                      Si cumple su próximo aniversario ({fmtDate(row.proportionalVacation.anniversaryDate)}), le tocarán{" "}
+                      <b className="text-admin-ink">{row.proportionalVacation.entitledDaysAtAnniversary} días</b> completos
+                    </li>
+                    <li>
+                      Lleva <b className="text-admin-ink">{row.proportionalVacation.daysElapsedInCycle}</b> de {row.proportionalVacation.cycleLengthDays} días de
+                      ese ciclo
+                    </li>
+                    <li>
+                      Proporcional a hoy: {row.proportionalVacation.daysElapsedInCycle} ÷ {row.proportionalVacation.cycleLengthDays} &times;{" "}
+                      {row.proportionalVacation.entitledDaysAtAnniversary} ={" "}
+                      <b className="font-data tabular-nums text-admin-ink">{row.proportionalVacation.proportionalDays.toFixed(2)} días</b>
+                    </li>
+                    <li>
+                      Pago si se le liquidara hoy: {row.proportionalVacation.proportionalDays.toFixed(2)} &times; {fmtMoney(row.dailyRate)} + 25% prima ={" "}
+                      <b className="font-data tabular-nums text-admin-ink">{fmtMoney(row.proportionalVacation.pay.total)}</b>
+                    </li>
+                  </ul>
+                ) : (
+                  <p className="mt-1.5 text-admin-ink-soft">Sin fecha de ingreso capturada.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <h4 className="text-[0.82rem] font-semibold text-admin-ink">Vacaciones registradas ({row.records.length})</h4>
+              {row.records.length === 0 ? (
+                <p className="mt-1.5 text-[0.82rem] text-admin-ink-soft">Sin vacaciones registradas todavía.</p>
+              ) : (
+                <div className="mt-1.5 flex flex-col gap-2">
+                  {row.records.map((r) => (
+                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-admin-border bg-admin-surface px-3 py-2 text-[0.82rem]">
+                      <span className="text-admin-ink">
+                        {fmtDate(r.startDate)} al {fmtDate(r.endDate)} &middot; {r.days} días &middot;{" "}
+                        <span className="font-data tabular-nums font-semibold">{fmtMoney(r.pay.total)}</span>
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <Link href={`/admin/vacaciones/${r.id}/imprimir`} target="_blank" className="font-semibold text-admin-primary hover:underline">
+                          Imprimir
+                        </Link>
+                        {deletingId === r.id ? (
+                          <span className="flex items-center gap-2">
+                            <span className="text-admin-bad-text">¿Borrar?</span>
+                            <button type="button" disabled={busy} onClick={() => onConfirmDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline disabled:opacity-60">
+                              Sí
+                            </button>
+                            <button type="button" onClick={() => onAskDelete(null)} className="text-admin-ink-soft hover:underline">
+                              No
+                            </button>
+                          </span>
+                        ) : (
+                          <button type="button" onClick={() => onAskDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline">
+                            Borrar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </td>
         </tr>
       )}

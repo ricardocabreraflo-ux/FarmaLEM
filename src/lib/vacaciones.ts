@@ -42,6 +42,12 @@ export function cumulativeVacationDaysEntitled(hireDate: string | null, asOfDate
   return total;
 }
 
+function addYears(dateStr: string, n: number): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setFullYear(d.getFullYear() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 export interface VacationPay {
   base: number;
   prima: number;
@@ -53,6 +59,46 @@ export function vacationPay(days: number, dailyRate: number, primaPct: number = 
   const base = days * dailyRate;
   const prima = base * (primaPct / 100);
   return { base, prima, total: base + prima };
+}
+
+export interface ProportionalVacation {
+  anniversaryDate: string;
+  entitledDaysAtAnniversary: number;
+  daysElapsedInCycle: number;
+  cycleLengthDays: number;
+  proportionalDays: number;
+  pay: VacationPay;
+}
+
+/**
+ * Mientras no cumple su próximo aniversario, la ley no le da todavía el
+ * derecho a esos días de vacaciones — pero esto muestra, a modo de
+ * proyección (lo que se pagaría si la relación terminara hoy, antes de
+ * llegar a ese aniversario), cuánto lleva "ganado" de forma proporcional:
+ * de los días que le tocarán completos en su próximo aniversario, qué
+ * fracción corresponde a lo que ya transcurrió de ese año de servicio.
+ */
+export function proportionalVacationToDate(hireDate: string | null, dailyRate: number, asOfDate: string, primaPct: number = PRIMA_VACACIONAL_PCT): ProportionalVacation | null {
+  if (!hireDate) return null;
+  const years = yearsCompleted(hireDate, asOfDate);
+  const cycleStart = addYears(hireDate, years);
+  const cycleEnd = addYears(hireDate, years + 1);
+  const entitledDaysAtAnniversary = vacationDaysForYear(years + 1);
+
+  const msPerDay = 86_400_000;
+  const cycleLengthDays = Math.round((new Date(`${cycleEnd}T00:00:00`).getTime() - new Date(`${cycleStart}T00:00:00`).getTime()) / msPerDay);
+  const effectiveAsOf = asOfDate < cycleEnd ? asOfDate : cycleEnd;
+  const daysElapsedInCycle = Math.max(0, Math.round((new Date(`${effectiveAsOf}T00:00:00`).getTime() - new Date(`${cycleStart}T00:00:00`).getTime()) / msPerDay));
+  const proportionalDays = Math.min(entitledDaysAtAnniversary, (daysElapsedInCycle / cycleLengthDays) * entitledDaysAtAnniversary);
+
+  return {
+    anniversaryDate: cycleEnd,
+    entitledDaysAtAnniversary,
+    daysElapsedInCycle,
+    cycleLengthDays,
+    proportionalDays,
+    pay: vacationPay(proportionalDays, dailyRate, primaPct),
+  };
 }
 
 export interface AguinaldoEstimate {

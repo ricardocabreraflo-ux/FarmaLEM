@@ -10,6 +10,7 @@ import {
   cumulativeVacationDaysEntitled,
   vacationPay,
   aguinaldoEstimate,
+  proportionalVacationToDate,
   PRIMA_VACACIONAL_PCT,
   AGUINALDO_DAYS,
 } from "@/lib/vacaciones";
@@ -36,6 +37,7 @@ export default async function VacacionesPage() {
     const daysAvailable = Math.max(0, cumulativeEntitled - daysTaken);
     const pendingPay = vacationPay(daysAvailable, e.daily_rate);
     const aguinaldo = aguinaldoEstimate(e.hire_date, e.daily_rate, year, today);
+    const proportionalVacation = proportionalVacationToDate(e.hire_date, e.daily_rate, today);
 
     return {
       employeeId: e.id,
@@ -48,6 +50,7 @@ export default async function VacacionesPage() {
       daysAvailable,
       pendingPay,
       aguinaldo,
+      proportionalVacation,
       records: records.map((r) => ({
         id: r.id,
         startDate: r.startDate,
