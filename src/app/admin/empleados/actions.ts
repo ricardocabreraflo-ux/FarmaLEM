@@ -3,7 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdminSession, type ProfileRole } from "@/lib/admin-auth";
-import { createProfile, updateProfile, deleteProfile, profileHasHistory, uploadEmployeeDocument, saveEmployeeDocumentPath, setClockPin } from "@/lib/profiles";
+import {
+  createProfile,
+  updateProfile,
+  deleteProfile,
+  profileHasHistory,
+  uploadEmployeeDocument,
+  saveEmployeeDocumentPath,
+  setClockPin,
+  getProfileById,
+} from "@/lib/profiles";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getDeletePinHash } from "@/lib/security-settings";
 import { logAction } from "@/lib/history";
@@ -75,6 +84,8 @@ export async function updateEmployee(id: string, _prevState: EmployeeFormState |
   if (fields.dailyRate < 0) return { error: "La tarifa diaria no puede ser negativa." };
   if (clockPin && !/^\d{4,6}$/.test(clockPin)) return { error: "El PIN del reloj checador debe tener de 4 a 6 dígitos." };
 
+  const before = await getProfileById(id);
+
   try {
     await updateProfile(id, fields, password ? hashPassword(password) : null);
     await uploadDocuments(id, formData);
@@ -83,6 +94,10 @@ export async function updateEmployee(id: string, _prevState: EmployeeFormState |
     return { error: err instanceof Error ? err.message : "No se pudo guardar el empleado." };
   }
 
+  if (before && before.daily_rate !== fields.dailyRate) {
+    const fmt = (n: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+    await logAction(session.uid, "Cambió salario diario", `${fields.fullName}: ${fmt(before.daily_rate)} → ${fmt(fields.dailyRate)}`);
+  }
   await logAction(session.uid, "Editó empleado", `${fields.fullName} · ${fields.shift} · ${fields.active ? "Activo" : "Inactivo"}`);
   revalidatePath("/admin/empleados");
   redirect("/admin/empleados");

@@ -18,6 +18,7 @@ export function VacationRecordModal({
   fullName,
   dailyRate,
   daysAvailable,
+  defaultPrimaPct,
   onClose,
   onSaved,
 }: {
@@ -25,6 +26,7 @@ export function VacationRecordModal({
   fullName: string;
   dailyRate: number;
   daysAvailable: number;
+  defaultPrimaPct: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -33,7 +35,7 @@ export function VacationRecordModal({
   const [endDate, setEndDate] = useState(today);
   const [days, setDays] = useState(String(daysBetween(today, today)));
   const [daysTouched, setDaysTouched] = useState(false);
-  const [primaPct, setPrimaPct] = useState("25");
+  const [primaPct, setPrimaPct] = useState(String(defaultPrimaPct));
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 

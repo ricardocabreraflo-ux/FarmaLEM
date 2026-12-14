@@ -39,10 +39,11 @@ export default async function VacacionesPage() {
     const cumulativeEntitled = cumulativeVacationDaysEntitled(e.hire_date, today);
     const daysTaken = records.reduce((sum, r) => sum + r.days, 0);
     const daysAvailable = Math.max(0, cumulativeEntitled - daysTaken);
-    const pendingPay = vacationPay(daysAvailable, e.daily_rate);
+    const primaPct = e.prima_vacacional_pct ?? PRIMA_VACACIONAL_PCT;
+    const pendingPay = vacationPay(daysAvailable, e.daily_rate, primaPct);
     const aguinaldoDays = e.aguinaldo_days ?? AGUINALDO_DAYS;
     const aguinaldo = aguinaldoEstimate(e.hire_date, e.daily_rate, year, aguinaldoDays);
-    const proportionalVacation = proportionalVacationToDate(e.hire_date, e.daily_rate, today);
+    const proportionalVacation = proportionalVacationToDate(e.hire_date, e.daily_rate, today, primaPct);
     const savingsFund = savingsFundProjection(e.hire_date, e.daily_rate, today);
 
     return {
@@ -54,6 +55,7 @@ export default async function VacacionesPage() {
       years,
       daysThisAnniversary,
       daysAvailable,
+      primaPct,
       pendingPay,
       aguinaldoDays,
       aguinaldo,
@@ -83,8 +85,9 @@ export default async function VacacionesPage() {
       </div>
       <p className="mt-1.5 text-[0.86rem] text-admin-ink-soft">
         Calculado con la fecha de ingreso y el salario diario de cada empleada. Usa los mínimos de la Ley Federal del Trabajo vigente: tabla de
-        días por antigüedad (&ldquo;Vacaciones dignas&rdquo;, desde 2023), prima vacacional del {PRIMA_VACACIONAL_PCT}% y aguinaldo de{" "}
-        {AGUINALDO_DAYS} días (editable por empleada) proporcional a lo trabajado en el año, asumiendo que sigue activa hasta el 31 de diciembre.
+        días por antigüedad (&ldquo;Vacaciones dignas&rdquo;, desde 2023), prima vacacional del {PRIMA_VACACIONAL_PCT}% (editable por empleada) y
+        aguinaldo de {AGUINALDO_DAYS} días (editable por empleada) proporcional a lo trabajado en el año, asumiendo que sigue activa hasta el 31 de
+        diciembre.
       </p>
       <p className="mt-1 text-[0.86rem] text-admin-ink-soft">
         El Fondo de ahorro arranca el lunes siguiente a cumplir un año de antigüedad: {SAVINGS_FUND_EMPLOYEE_PCT}% se le descuenta a la empleada y

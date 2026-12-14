@@ -22,11 +22,25 @@ export interface Profile {
   clock_pin_hash: string | null;
   role_id: string | null;
   aguinaldo_days: number | null;
+  prima_vacacional_pct: number | null;
+  prima_dominical_pct: number | null;
 }
 
 /** Días de aguinaldo a pagar a esta empleada — null usa el mínimo de ley (ver AGUINALDO_DAYS en src/lib/vacaciones.ts). */
 export async function updateEmployeeAguinaldoDays(employeeId: string, days: number | null): Promise<void> {
   const { error } = await supabaseAdmin().from("profiles").update({ aguinaldo_days: days }).eq("id", employeeId);
+  if (error) throw new Error(error.message);
+}
+
+/** % de prima vacacional de esta empleada — null usa el mínimo de ley (ver PRIMA_VACACIONAL_PCT en src/lib/vacaciones.ts). */
+export async function updateEmployeePrimaVacacionalPct(employeeId: string, pct: number | null): Promise<void> {
+  const { error } = await supabaseAdmin().from("profiles").update({ prima_vacacional_pct: pct }).eq("id", employeeId);
+  if (error) throw new Error(error.message);
+}
+
+/** % de prima dominical de esta empleada — null usa el mínimo de ley (ver PRIMA_DOMINICAL_PCT en src/lib/percepciones.ts). */
+export async function updateEmployeePrimaDominicalPct(employeeId: string, pct: number | null): Promise<void> {
+  const { error } = await supabaseAdmin().from("profiles").update({ prima_dominical_pct: pct }).eq("id", employeeId);
   if (error) throw new Error(error.message);
 }
 

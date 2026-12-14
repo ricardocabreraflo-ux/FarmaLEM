@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { deleteVacationRecordAction } from "@/app/admin/vacaciones/actions";
 import { VacationRecordModal } from "@/components/admin/VacationRecordModal";
 import { EditAguinaldoDays } from "@/components/admin/EditAguinaldoDays";
+import { EditPrimaVacacionalPct } from "@/components/admin/EditPrimaVacacionalPct";
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -57,6 +58,7 @@ export interface EmployeeVacationRow {
   years: number;
   daysThisAnniversary: number;
   daysAvailable: number;
+  primaPct: number;
   pendingPay: Money;
   aguinaldoDays: number;
   aguinaldo: { daysWorkedThisYear: number; proportionalDays: number; amount: number };
@@ -129,6 +131,7 @@ export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; yea
           fullName={modalFor.fullName}
           dailyRate={modalFor.dailyRate}
           daysAvailable={modalFor.daysAvailable}
+          defaultPrimaPct={modalFor.primaPct}
           onClose={() => setModalFor(null)}
           onSaved={() => {
             setModalFor(null);
@@ -169,7 +172,12 @@ function RowGroup({
         <td className="px-4 py-3 text-admin-ink-soft">{row.hireDate ? fmtDate(row.hireDate) : "—"}</td>
         <td className="px-4 py-3 text-right text-admin-ink-soft">{row.years} año{row.years === 1 ? "" : "s"}</td>
         <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.daysAvailable}</td>
-        <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.pendingPay.total)}</td>
+        <td className="px-4 py-3 text-right">
+          <span className="block font-data tabular-nums text-admin-ink">{fmtMoney(row.pendingPay.total)}</span>
+          <div className="mt-0.5 flex justify-end">
+            <EditPrimaVacacionalPct employeeId={row.employeeId} pct={row.primaPct} />
+          </div>
+        </td>
         <td className="px-4 py-3 text-right">
           <span className="block font-data tabular-nums text-admin-ink">{fmtMoney(row.aguinaldo.amount)}</span>
           <div className="mt-0.5 flex justify-end">
@@ -226,6 +234,9 @@ function RowGroup({
                 {row.proportionalVacation ? (
                   <ul className="mt-1.5 flex flex-col gap-1 text-admin-ink-soft">
                     <li>
+                      Prima vacacional de esta empleada (editable arriba): <b className="text-admin-ink">{row.primaPct}%</b>
+                    </li>
+                    <li>
                       Si cumple su próximo aniversario ({fmtDate(row.proportionalVacation.anniversaryDate)}), le tocarán{" "}
                       <b className="text-admin-ink">{row.proportionalVacation.entitledDaysAtAnniversary} días</b> completos
                     </li>
@@ -239,7 +250,8 @@ function RowGroup({
                       <b className="font-data tabular-nums text-admin-ink">{row.proportionalVacation.proportionalDays.toFixed(2)} días</b>
                     </li>
                     <li>
-                      Pago si se le liquidara hoy: {row.proportionalVacation.proportionalDays.toFixed(2)} &times; {fmtMoney(row.dailyRate)} + 25% prima ={" "}
+                      Pago si se le liquidara hoy: {row.proportionalVacation.proportionalDays.toFixed(2)} &times; {fmtMoney(row.dailyRate)} +{" "}
+                      {row.primaPct}% prima ={" "}
                       <b className="font-data tabular-nums text-admin-ink">{fmtMoney(row.proportionalVacation.pay.total)}</b>
                     </li>
                   </ul>
