@@ -13,17 +13,18 @@ function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
 }
 
-export default async function AguinaldoImprimirPage({ searchParams }: { searchParams: Promise<{ anio?: string }> }) {
+export default async function AguinaldoImprimirPage({ searchParams }: { searchParams: Promise<{ anio?: string; dias?: string }> }) {
   await requireAdminSession();
-  const { anio } = await searchParams;
+  const { anio, dias } = await searchParams;
   const today = mexicoCityToday();
   const year = anio ? Number(anio) : Number(today.slice(0, 4));
+  const days = dias ? Number(dias) || AGUINALDO_DAYS : AGUINALDO_DAYS;
 
   const employees = await listProfiles();
   const activeEmployees = employees.filter((e) => e.role === "employee" && e.active);
   const rows = activeEmployees.map((e) => ({
     employee: e,
-    estimate: aguinaldoEstimate(e.hire_date, e.daily_rate, year, year === Number(today.slice(0, 4)) ? today : `${year}-12-31`),
+    estimate: aguinaldoEstimate(e.hire_date, e.daily_rate, year, days),
   }));
   const total = rows.reduce((sum, r) => sum + r.estimate.amount, 0);
 
@@ -39,7 +40,8 @@ export default async function AguinaldoImprimirPage({ searchParams }: { searchPa
         <PrintButton />
       </div>
       <p className="mt-1 text-[0.84rem] text-slate-500">
-        Mínimo de ley: {AGUINALDO_DAYS} días de salario por año, proporcional a lo trabajado en {year}.
+        {days} días de salario por año (mínimo de ley: {AGUINALDO_DAYS}), proporcional a lo trabajado en {year} y asumiendo que sigue activa hasta
+        el 31 de diciembre.
       </p>
 
       <table className="mt-6 w-full border-collapse text-[0.88rem]">

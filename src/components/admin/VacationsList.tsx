@@ -29,6 +29,24 @@ interface ProportionalVacation {
   pay: Money;
 }
 
+interface SavingsFund {
+  eligible: boolean;
+  anniversaryDate: string | null;
+  cycleStart: string | null;
+  cycleEnd: string | null;
+  weeklyBase: number;
+  employeeWeekly: number;
+  employerWeekly: number;
+  weeksElapsed: number;
+  totalWeeks: number;
+  accumulatedEmployee: number;
+  accumulatedEmployer: number;
+  accumulatedTotal: number;
+  projectedEmployeeFull: number;
+  projectedEmployerFull: number;
+  projectedTotalFull: number;
+}
+
 export interface EmployeeVacationRow {
   employeeId: string;
   fullName: string;
@@ -41,10 +59,11 @@ export interface EmployeeVacationRow {
   pendingPay: Money;
   aguinaldo: { daysWorkedThisYear: number; proportionalDays: number; amount: number };
   proportionalVacation: ProportionalVacation | null;
+  savingsFund: SavingsFund;
   records: { id: string; startDate: string; endDate: string; days: number; pay: Money }[];
 }
 
-export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; year: number }) {
+export function VacationsList({ rows, year, aguinaldoDays }: { rows: EmployeeVacationRow[]; year: number; aguinaldoDays: number }) {
   const router = useRouter();
   const [modalFor, setModalFor] = useState<EmployeeVacationRow | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -79,6 +98,7 @@ export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; yea
                 <th className="px-4 py-3 text-right font-medium">Días disponibles</th>
                 <th className="px-4 py-3 text-right font-medium">Pago si toma todos</th>
                 <th className="px-4 py-3 text-right font-medium">Aguinaldo {year}</th>
+                <th className="px-4 py-3 text-right font-medium">Fondo de ahorro</th>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
@@ -87,6 +107,7 @@ export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; yea
                 <RowGroup
                   key={row.employeeId}
                   row={row}
+                  aguinaldoDays={aguinaldoDays}
                   expanded={expandedId === row.employeeId}
                   onToggleExpand={() => setExpandedId(expandedId === row.employeeId ? null : row.employeeId)}
                   onRegister={() => setModalFor(row)}
@@ -120,6 +141,7 @@ export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; yea
 
 function RowGroup({
   row,
+  aguinaldoDays,
   expanded,
   onToggleExpand,
   onRegister,
@@ -129,6 +151,7 @@ function RowGroup({
   busy,
 }: {
   row: EmployeeVacationRow;
+  aguinaldoDays: number;
   expanded: boolean;
   onToggleExpand: () => void;
   onRegister: () => void;
@@ -149,6 +172,13 @@ function RowGroup({
         <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.daysAvailable}</td>
         <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.pendingPay.total)}</td>
         <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.aguinaldo.amount)}</td>
+        <td className="px-4 py-3 text-right">
+          {row.savingsFund.eligible ? (
+            <span className="font-data tabular-nums text-admin-ink">{fmtMoney(row.savingsFund.accumulatedTotal)}</span>
+          ) : (
+            <span className="text-[0.76rem] text-admin-ink-soft">Inicia {row.savingsFund.cycleStart ? fmtDate(row.savingsFund.cycleStart) : "—"}</span>
+          )}
+        </td>
         <td className="px-4 py-3">
           <div className="flex items-center justify-end gap-3 whitespace-nowrap">
             <button type="button" onClick={onToggleExpand} className="text-[0.8rem] font-semibold text-admin-ink-soft hover:underline">
@@ -162,8 +192,8 @@ function RowGroup({
       </tr>
       {expanded && (
         <tr className="border-b border-admin-border bg-admin-bg/40">
-          <td colSpan={7} className="px-4 py-4">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <td colSpan={8} className="px-4 py-4">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               <div className="rounded-xl border border-admin-border bg-admin-surface p-3.5 text-[0.82rem]">
                 <h4 className="font-semibold text-admin-ink">Cómo se calculó el aguinaldo</h4>
                 <ul className="mt-1.5 flex flex-col gap-1 text-admin-ink-soft">
@@ -171,7 +201,7 @@ function RowGroup({
                     Días trabajados en el año: <b className="text-admin-ink">{row.aguinaldo.daysWorkedThisYear}</b> de 365
                   </li>
                   <li>
-                    Proporcional: {row.aguinaldo.daysWorkedThisYear} ÷ 365 &times; 15 días ={" "}
+                    Proporcional: {row.aguinaldo.daysWorkedThisYear} ÷ 365 &times; {aguinaldoDays} días ={" "}
                     <b className="font-data tabular-nums text-admin-ink">{row.aguinaldo.proportionalDays.toFixed(2)} días</b>
                   </li>
                   <li>
@@ -201,6 +231,38 @@ function RowGroup({
                     <li>
                       Pago si se le liquidara hoy: {row.proportionalVacation.proportionalDays.toFixed(2)} &times; {fmtMoney(row.dailyRate)} + 25% prima ={" "}
                       <b className="font-data tabular-nums text-admin-ink">{fmtMoney(row.proportionalVacation.pay.total)}</b>
+                    </li>
+                  </ul>
+                ) : (
+                  <p className="mt-1.5 text-admin-ink-soft">Sin fecha de ingreso capturada.</p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-admin-border bg-admin-surface p-3.5 text-[0.82rem]">
+                <h4 className="font-semibold text-admin-ink">Fondo de ahorro</h4>
+                {row.savingsFund.anniversaryDate ? (
+                  <ul className="mt-1.5 flex flex-col gap-1 text-admin-ink-soft">
+                    <li>
+                      Arranca el <b className="text-admin-ink">{fmtDate(row.savingsFund.cycleStart!)}</b> (lunes siguiente a cumplir el año, el{" "}
+                      {fmtDate(row.savingsFund.anniversaryDate)})
+                    </li>
+                    <li>
+                      Base semanal: {fmtMoney(row.dailyRate)} &times; 7 = <b className="text-admin-ink">{fmtMoney(row.savingsFund.weeklyBase)}</b>
+                    </li>
+                    <li>
+                      Aporte semanal: empleada {fmtMoney(row.savingsFund.employeeWeekly)} + farmacia {fmtMoney(row.savingsFund.employerWeekly)}
+                    </li>
+                    {row.savingsFund.eligible ? (
+                      <li>
+                        Lleva <b className="text-admin-ink">{row.savingsFund.weeksElapsed}</b> de {row.savingsFund.totalWeeks} semanas: acumulado{" "}
+                        <b className="font-data tabular-nums text-admin-ink">{fmtMoney(row.savingsFund.accumulatedTotal)}</b>
+                      </li>
+                    ) : (
+                      <li>Todavía no le aplica el descuento.</li>
+                    )}
+                    <li>
+                      Si completa las {row.savingsFund.totalWeeks} semanas, recibiría{" "}
+                      <b className="font-data tabular-nums text-admin-ink">{fmtMoney(row.savingsFund.projectedTotalFull)}</b>
                     </li>
                   </ul>
                 ) : (

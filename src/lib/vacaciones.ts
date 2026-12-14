@@ -108,22 +108,137 @@ export interface AguinaldoEstimate {
 }
 
 /**
- * Aguinaldo proporcional a lo que lleva trabajado ese año calendario (a la
- * fecha que se calcule) — si entró antes del 1 de enero y sigue activo al
- * cierre del año, le toca completo; si entró a medio año o se calcula antes
- * de que termine el año, se prorratea.
+ * Aguinaldo proporcional a lo trabajado en el año — asume que sigue activa
+ * hasta el 31 de diciembre de ese año (el cálculo se hace completo, como si
+ * ya hubiera terminado el año; no se corta en "hoy"). Si entró antes del 1
+ * de enero, le toca completo; si entró a medio año, se prorratea desde su
+ * fecha de ingreso. `days` es ajustable por si la farmacia paga más de los
+ * 15 mínimos de ley.
  */
-export function aguinaldoEstimate(hireDate: string | null, dailyRate: number, year: number, asOfDate: string, days: number = AGUINALDO_DAYS): AguinaldoEstimate {
+export function aguinaldoEstimate(hireDate: string | null, dailyRate: number, year: number, days: number = AGUINALDO_DAYS): AguinaldoEstimate {
   const yearStart = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
   const effectiveStart = hireDate && hireDate > yearStart ? hireDate : yearStart;
-  const effectiveEnd = asOfDate < yearEnd ? asOfDate : yearEnd;
-  if (effectiveStart > effectiveEnd) return { daysWorkedThisYear: 0, proportionalDays: 0, amount: 0 };
+  if (effectiveStart > yearEnd) return { daysWorkedThisYear: 0, proportionalDays: 0, amount: 0 };
 
   const msPerDay = 86_400_000;
-  const daysWorkedThisYear = Math.round((new Date(`${effectiveEnd}T00:00:00`).getTime() - new Date(`${effectiveStart}T00:00:00`).getTime()) / msPerDay) + 1;
+  const daysWorkedThisYear = Math.round((new Date(`${yearEnd}T00:00:00`).getTime() - new Date(`${effectiveStart}T00:00:00`).getTime()) / msPerDay) + 1;
   const proportionalDays = Math.min(days, (daysWorkedThisYear / 365) * days);
   return { daysWorkedThisYear, proportionalDays, amount: proportionalDays * dailyRate };
+}
+
+/**
+ * Fondo de ahorro: se les empieza a descontar hasta que cumplen un año
+ * laborado, arrancando el lunes siguiente a ese aniversario — y se junta
+ * durante 53 semanas (empleado + lo que aporta la farmacia) para
+ * entregárselo completo al terminar el ciclo. La base semanal es el
+ * salario diario × 7, sin importar faltas (no depende de asistencia).
+ */
+export const SAVINGS_FUND_EMPLOYEE_PCT = 3.5;
+export const SAVINGS_FUND_EMPLOYER_PCT = 3.5;
+export const SAVINGS_FUND_DAYS_PER_WEEK = 7;
+export const SAVINGS_FUND_TOTAL_WEEKS = 53;
+
+function addDaysStr(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** El lunes de esa misma fecha, o el siguiente si no cae en lunes. */
+function mondayOnOrAfter(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  const dow = d.getDay(); // 0=domingo … 6=sábado
+  const diff = dow === 1 ? 0 : dow === 0 ? 1 : 8 - dow;
+  return addDaysStr(dateStr, diff);
+}
+
+export interface SavingsFundProjection {
+  eligible: boolean;
+  anniversaryDate: string | null;
+  cycleStart: string | null;
+  cycleEnd: string | null;
+  weeklyBase: number;
+  employeeWeekly: number;
+  employerWeekly: number;
+  weeksElapsed: number;
+  totalWeeks: number;
+  accumulatedEmployee: number;
+  accumulatedEmployer: number;
+  accumulatedTotal: number;
+  projectedEmployeeFull: number;
+  projectedEmployerFull: number;
+  projectedTotalFull: number;
+}
+
+export function savingsFundProjection(
+  hireDate: string | null,
+  dailyRate: number,
+  asOfDate: string,
+  employeePct: number = SAVINGS_FUND_EMPLOYEE_PCT,
+  employerPct: number = SAVINGS_FUND_EMPLOYER_PCT,
+  daysPerWeek: number = SAVINGS_FUND_DAYS_PER_WEEK,
+  totalWeeks: number = SAVINGS_FUND_TOTAL_WEEKS
+): SavingsFundProjection {
+  const weeklyBase = dailyRate * daysPerWeek;
+  const employeeWeekly = weeklyBase * (employeePct / 100);
+  const employerWeekly = weeklyBase * (employerPct / 100);
+  const projectedEmployeeFull = employeeWeekly * totalWeeks;
+  const projectedEmployerFull = employerWeekly * totalWeeks;
+
+  if (!hireDate) {
+    return {
+      eligible: false,
+      anniversaryDate: null,
+      cycleStart: null,
+      cycleEnd: null,
+      weeklyBase,
+      employeeWeekly,
+      employerWeekly,
+      weeksElapsed: 0,
+      totalWeeks,
+      accumulatedEmployee: 0,
+      accumulatedEmployer: 0,
+      accumulatedTotal: 0,
+      projectedEmployeeFull,
+      projectedEmployerFull,
+      projectedTotalFull: projectedEmployeeFull + projectedEmployerFull,
+    };
+  }
+
+  const anniversaryDate = addYears(hireDate, 1);
+  const cycleStart = mondayOnOrAfter(anniversaryDate);
+  const cycleEnd = addDaysStr(cycleStart, totalWeeks * 7 - 1);
+  const eligible = asOfDate >= cycleStart;
+
+  let weeksElapsed = 0;
+  if (eligible) {
+    const msPerDay = 86_400_000;
+    const effectiveAsOf = asOfDate < cycleEnd ? asOfDate : cycleEnd;
+    const daysElapsed = Math.round((new Date(`${effectiveAsOf}T00:00:00`).getTime() - new Date(`${cycleStart}T00:00:00`).getTime()) / msPerDay) + 1;
+    weeksElapsed = Math.min(totalWeeks, Math.floor(daysElapsed / 7));
+  }
+
+  const accumulatedEmployee = employeeWeekly * weeksElapsed;
+  const accumulatedEmployer = employerWeekly * weeksElapsed;
+
+  return {
+    eligible,
+    anniversaryDate,
+    cycleStart,
+    cycleEnd,
+    weeklyBase,
+    employeeWeekly,
+    employerWeekly,
+    weeksElapsed,
+    totalWeeks,
+    accumulatedEmployee,
+    accumulatedEmployer,
+    accumulatedTotal: accumulatedEmployee + accumulatedEmployer,
+    projectedEmployeeFull,
+    projectedEmployerFull,
+    projectedTotalFull: projectedEmployeeFull + projectedEmployerFull,
+  };
 }
 
 export interface VacationRecord {
