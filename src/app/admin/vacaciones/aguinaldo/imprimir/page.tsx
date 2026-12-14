@@ -13,19 +13,18 @@ function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
 }
 
-export default async function AguinaldoImprimirPage({ searchParams }: { searchParams: Promise<{ anio?: string; dias?: string }> }) {
+export default async function AguinaldoImprimirPage({ searchParams }: { searchParams: Promise<{ anio?: string }> }) {
   await requireAdminSession();
-  const { anio, dias } = await searchParams;
+  const { anio } = await searchParams;
   const today = mexicoCityToday();
   const year = anio ? Number(anio) : Number(today.slice(0, 4));
-  const days = dias ? Number(dias) || AGUINALDO_DAYS : AGUINALDO_DAYS;
 
   const employees = await listProfiles();
   const activeEmployees = employees.filter((e) => e.role === "employee" && e.active);
-  const rows = activeEmployees.map((e) => ({
-    employee: e,
-    estimate: aguinaldoEstimate(e.hire_date, e.daily_rate, year, days),
-  }));
+  const rows = activeEmployees.map((e) => {
+    const days = e.aguinaldo_days ?? AGUINALDO_DAYS;
+    return { employee: e, days, estimate: aguinaldoEstimate(e.hire_date, e.daily_rate, year, days) };
+  });
   const total = rows.reduce((sum, r) => sum + r.estimate.amount, 0);
 
   return (
@@ -40,14 +39,16 @@ export default async function AguinaldoImprimirPage({ searchParams }: { searchPa
         <PrintButton />
       </div>
       <p className="mt-1 text-[0.84rem] text-slate-500">
-        {days} días de salario por año (mínimo de ley: {AGUINALDO_DAYS}), proporcional a lo trabajado en {year} y asumiendo que sigue activa hasta
-        el 31 de diciembre.
+        Mínimo de ley: {AGUINALDO_DAYS} días de salario por año (editable por empleada en el panel), proporcional a lo trabajado en {year} y
+        asumiendo que sigue activa hasta el 31 de diciembre.
       </p>
 
       <table className="mt-6 w-full border-collapse text-[0.88rem]">
         <thead>
           <tr className="border-b-2 border-slate-300 text-left text-slate-500">
             <th className="py-2 pr-3 font-medium">Empleada</th>
+            <th className="py-2 pr-3 text-right font-medium">Salario diario</th>
+            <th className="py-2 pr-3 text-right font-medium">Días de aguinaldo</th>
             <th className="py-2 pr-3 text-right font-medium">Días trabajados</th>
             <th className="py-2 pr-3 text-right font-medium">Días proporcionales</th>
             <th className="py-2 text-right font-medium">Aguinaldo</th>
@@ -56,16 +57,18 @@ export default async function AguinaldoImprimirPage({ searchParams }: { searchPa
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={4} className="py-4 text-slate-500">
+              <td colSpan={6} className="py-4 text-slate-500">
                 Sin empleadas activas.
               </td>
             </tr>
           ) : (
-            rows.map(({ employee, estimate }) => (
+            rows.map(({ employee, days, estimate }) => (
               <tr key={employee.id} className="border-b border-slate-200 [break-inside:avoid]">
                 <td className="py-2 pr-3 font-semibold text-slate-900">
                   {employee.full_name} <span className="font-normal text-slate-500">&middot; {employee.shift}</span>
                 </td>
+                <td className="py-2 pr-3 text-right font-data tabular-nums text-slate-600">{fmtMoney(employee.daily_rate)}</td>
+                <td className="py-2 pr-3 text-right font-data tabular-nums text-slate-600">{days}</td>
                 <td className="py-2 pr-3 text-right font-data tabular-nums text-slate-600">{estimate.daysWorkedThisYear}</td>
                 <td className="py-2 pr-3 text-right font-data tabular-nums text-slate-600">{estimate.proportionalDays.toFixed(2)}</td>
                 <td className="py-2 text-right font-data tabular-nums font-semibold text-slate-900">{fmtMoney(estimate.amount)}</td>
@@ -75,7 +78,7 @@ export default async function AguinaldoImprimirPage({ searchParams }: { searchPa
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-slate-300 font-bold text-slate-900">
-            <td className="py-2 pr-3" colSpan={3}>
+            <td className="py-2 pr-3" colSpan={5}>
               Total
             </td>
             <td className="py-2 text-right font-data tabular-nums">{fmtMoney(total)}</td>

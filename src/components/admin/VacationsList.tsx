@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deleteVacationRecordAction } from "@/app/admin/vacaciones/actions";
 import { VacationRecordModal } from "@/components/admin/VacationRecordModal";
+import { EditAguinaldoDays } from "@/components/admin/EditAguinaldoDays";
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -57,13 +58,14 @@ export interface EmployeeVacationRow {
   daysThisAnniversary: number;
   daysAvailable: number;
   pendingPay: Money;
+  aguinaldoDays: number;
   aguinaldo: { daysWorkedThisYear: number; proportionalDays: number; amount: number };
   proportionalVacation: ProportionalVacation | null;
   savingsFund: SavingsFund;
   records: { id: string; startDate: string; endDate: string; days: number; pay: Money }[];
 }
 
-export function VacationsList({ rows, year, aguinaldoDays }: { rows: EmployeeVacationRow[]; year: number; aguinaldoDays: number }) {
+export function VacationsList({ rows, year }: { rows: EmployeeVacationRow[]; year: number }) {
   const router = useRouter();
   const [modalFor, setModalFor] = useState<EmployeeVacationRow | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -107,7 +109,6 @@ export function VacationsList({ rows, year, aguinaldoDays }: { rows: EmployeeVac
                 <RowGroup
                   key={row.employeeId}
                   row={row}
-                  aguinaldoDays={aguinaldoDays}
                   expanded={expandedId === row.employeeId}
                   onToggleExpand={() => setExpandedId(expandedId === row.employeeId ? null : row.employeeId)}
                   onRegister={() => setModalFor(row)}
@@ -141,7 +142,6 @@ export function VacationsList({ rows, year, aguinaldoDays }: { rows: EmployeeVac
 
 function RowGroup({
   row,
-  aguinaldoDays,
   expanded,
   onToggleExpand,
   onRegister,
@@ -151,7 +151,6 @@ function RowGroup({
   busy,
 }: {
   row: EmployeeVacationRow;
-  aguinaldoDays: number;
   expanded: boolean;
   onToggleExpand: () => void;
   onRegister: () => void;
@@ -171,7 +170,12 @@ function RowGroup({
         <td className="px-4 py-3 text-right text-admin-ink-soft">{row.years} año{row.years === 1 ? "" : "s"}</td>
         <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.daysAvailable}</td>
         <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.pendingPay.total)}</td>
-        <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.aguinaldo.amount)}</td>
+        <td className="px-4 py-3 text-right">
+          <span className="block font-data tabular-nums text-admin-ink">{fmtMoney(row.aguinaldo.amount)}</span>
+          <div className="mt-0.5 flex justify-end">
+            <EditAguinaldoDays employeeId={row.employeeId} days={row.aguinaldoDays} />
+          </div>
+        </td>
         <td className="px-4 py-3 text-right">
           {row.savingsFund.eligible ? (
             <span className="font-data tabular-nums text-admin-ink">{fmtMoney(row.savingsFund.accumulatedTotal)}</span>
@@ -198,10 +202,16 @@ function RowGroup({
                 <h4 className="font-semibold text-admin-ink">Cómo se calculó el aguinaldo</h4>
                 <ul className="mt-1.5 flex flex-col gap-1 text-admin-ink-soft">
                   <li>
+                    Salario diario usado como base: <b className="text-admin-ink">{fmtMoney(row.dailyRate)}</b>
+                  </li>
+                  <li>
+                    Días de aguinaldo (editable arriba): <b className="text-admin-ink">{row.aguinaldoDays}</b>
+                  </li>
+                  <li>
                     Días trabajados en el año: <b className="text-admin-ink">{row.aguinaldo.daysWorkedThisYear}</b> de 365
                   </li>
                   <li>
-                    Proporcional: {row.aguinaldo.daysWorkedThisYear} ÷ 365 &times; {aguinaldoDays} días ={" "}
+                    Proporcional: {row.aguinaldo.daysWorkedThisYear} ÷ 365 &times; {row.aguinaldoDays} días ={" "}
                     <b className="font-data tabular-nums text-admin-ink">{row.aguinaldo.proportionalDays.toFixed(2)} días</b>
                   </li>
                   <li>

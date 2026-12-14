@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { createVacationRecord, deleteVacationRecord, PRIMA_VACACIONAL_PCT } from "@/lib/vacaciones";
 import { logAction } from "@/lib/history";
-import { getProfileById } from "@/lib/profiles";
+import { getProfileById, updateEmployeeAguinaldoDays } from "@/lib/profiles";
 
 export interface VacationActionResult {
   ok: boolean;
@@ -40,6 +40,22 @@ export async function createVacationRecordAction(input: {
 
   const employee = await getProfileById(input.employeeId);
   await logAction(session.uid, "Registró vacaciones", `${employee?.full_name ?? input.employeeId} · ${input.startDate} a ${input.endDate} · ${input.days} días`);
+  revalidatePath("/admin/vacaciones");
+  return { ok: true };
+}
+
+export async function updateAguinaldoDaysAction(employeeId: string, days: number): Promise<VacationActionResult> {
+  const session = await requireAdminSession();
+  if (!(days > 0)) return { ok: false, error: "Los días deben ser mayor a 0." };
+
+  try {
+    await updateEmployeeAguinaldoDays(employeeId, days);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo actualizar." };
+  }
+
+  const employee = await getProfileById(employeeId);
+  await logAction(session.uid, "Cambió días de aguinaldo", `${employee?.full_name ?? employeeId} · ${days} días`);
   revalidatePath("/admin/vacaciones");
   return { ok: true };
 }

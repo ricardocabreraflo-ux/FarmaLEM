@@ -21,6 +21,13 @@ export interface Profile {
   sicad_exam_path: string | null;
   clock_pin_hash: string | null;
   role_id: string | null;
+  aguinaldo_days: number | null;
+}
+
+/** Días de aguinaldo a pagar a esta empleada — null usa el mínimo de ley (ver AGUINALDO_DAYS en src/lib/vacaciones.ts). */
+export async function updateEmployeeAguinaldoDays(employeeId: string, days: number | null): Promise<void> {
+  const { error } = await supabaseAdmin().from("profiles").update({ aguinaldo_days: days }).eq("id", employeeId);
+  if (error) throw new Error(error.message);
 }
 
 export async function getProfileByUsername(username: string): Promise<Profile | null> {
