@@ -20,6 +20,7 @@ import {
 } from "@/lib/vacaciones";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VacationsList, type EmployeeVacationRow } from "@/components/admin/VacationsList";
+import { PrimaVacacionalSection } from "@/components/admin/PrimaVacacionalSection";
 
 export const metadata: Metadata = { title: "Vacaciones y aguinaldo" };
 export const dynamic = "force-dynamic";
@@ -95,6 +96,17 @@ export default async function VacacionesPage() {
       </p>
 
       <VacationsList rows={rows} year={year} />
+
+      <PrimaVacacionalSection
+        rows={rows.map((r) => ({
+          employeeId: r.employeeId,
+          fullName: r.fullName,
+          shift: r.shift,
+          daysAvailable: r.daysAvailable,
+          primaPct: r.primaPct,
+          primaAmount: r.pendingPay.prima,
+        }))}
+      />
     </AdminShell>
   );
 }
