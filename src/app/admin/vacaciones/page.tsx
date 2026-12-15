@@ -102,9 +102,9 @@ export default async function VacacionesPage() {
           employeeId: r.employeeId,
           fullName: r.fullName,
           shift: r.shift,
-          daysAvailable: r.daysAvailable,
+          proportionalDays: r.proportionalVacation?.proportionalDays ?? 0,
           primaPct: r.primaPct,
-          primaAmount: r.pendingPay.prima,
+          primaAmount: r.proportionalVacation?.pay.prima ?? 0,
         }))}
       />
     </AdminShell>

@@ -8,7 +8,7 @@ export interface PrimaVacacionalRow {
   employeeId: string;
   fullName: string;
   shift: string;
-  daysAvailable: number;
+  proportionalDays: number;
   primaPct: number;
   primaAmount: number;
 }
@@ -21,8 +21,8 @@ export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] })
       <div className="border-b border-admin-border px-4 py-3.5">
         <h2 className="font-display text-base text-admin-ink">Prima vacacional</h2>
         <p className="mt-0.5 text-[0.78rem] text-admin-ink-soft">
-          Lo que se le debe de prima vacacional sobre sus días disponibles — aparte del aguinaldo. El % es editable por empleada en la tabla de
-          arriba. Cada quien tiene su propio recibo para imprimir y firmar.
+          Lo que llevaría ganado de prima vacacional de forma proporcional a hoy, aunque todavía no cumpla su próximo aniversario — aparte del
+          aguinaldo. El % es editable por empleada en la tabla de arriba. Cada quien tiene su propio recibo para imprimir y firmar.
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -30,7 +30,7 @@ export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] })
           <thead>
             <tr className="border-b border-admin-border text-admin-ink-soft">
               <th className="px-4 py-3 font-medium">Empleada</th>
-              <th className="px-4 py-3 text-right font-medium">Días disponibles</th>
+              <th className="px-4 py-3 text-right font-medium">Días (proporcional a hoy)</th>
               <th className="px-4 py-3 text-right font-medium">Prima</th>
               <th className="px-4 py-3 text-right font-medium">Monto</th>
               <th className="px-4 py-3"></th>
@@ -43,7 +43,7 @@ export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] })
                   <span className="font-semibold text-admin-ink">{row.fullName}</span>
                   <p className="text-[0.76rem] text-admin-ink-soft">{row.shift}</p>
                 </td>
-                <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.daysAvailable}</td>
+                <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.proportionalDays.toFixed(2)}</td>
                 <td className="px-4 py-3 text-right text-admin-ink-soft">{row.primaPct}%</td>
                 <td className="px-4 py-3 text-right font-data tabular-nums font-semibold text-admin-ink">{fmtMoney(row.primaAmount)}</td>
                 <td className="px-4 py-3 text-right">
