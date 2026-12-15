@@ -294,45 +294,98 @@ function RowGroup({
             </div>
 
             <div className="mt-4">
-              <h4 className="text-[0.82rem] font-semibold text-admin-ink">Vacaciones registradas ({row.records.length})</h4>
+              <h4 className="text-[0.82rem] font-semibold text-admin-ink">Control de vacaciones tomadas ({row.records.length})</h4>
               {row.records.length === 0 ? (
-                <p className="mt-1.5 text-[0.82rem] text-admin-ink-soft">Sin vacaciones registradas todavía.</p>
+                <p className="mt-1.5 text-[0.82rem] text-admin-ink-soft">
+                  Sin vacaciones registradas todavía. Tiene <b className="text-admin-ink">{row.daysAvailable}</b> días disponibles.
+                </p>
               ) : (
-                <div className="mt-1.5 flex flex-col gap-2">
-                  {row.records.map((r) => (
-                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-admin-border bg-admin-surface px-3 py-2 text-[0.82rem]">
-                      <span className="text-admin-ink">
-                        {fmtDate(r.startDate)} al {fmtDate(r.endDate)} &middot; {r.days} días &middot;{" "}
-                        <span className="font-data tabular-nums font-semibold">{fmtMoney(r.pay.total)}</span>
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <Link href={`/admin/vacaciones/${r.id}/imprimir`} target="_blank" className="font-semibold text-admin-primary hover:underline">
-                          Imprimir
-                        </Link>
-                        {deletingId === r.id ? (
-                          <span className="flex items-center gap-2">
-                            <span className="text-admin-bad-text">¿Borrar?</span>
-                            <button type="button" disabled={busy} onClick={() => onConfirmDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline disabled:opacity-60">
-                              Sí
-                            </button>
-                            <button type="button" onClick={() => onAskDelete(null)} className="text-admin-ink-soft hover:underline">
-                              No
-                            </button>
-                          </span>
-                        ) : (
-                          <button type="button" onClick={() => onAskDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline">
-                            Borrar
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <RecordsLedger row={row} deletingId={deletingId} onAskDelete={onAskDelete} onConfirmDelete={onConfirmDelete} busy={busy} />
               )}
             </div>
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+function RecordsLedger({
+  row,
+  deletingId,
+  onAskDelete,
+  onConfirmDelete,
+  busy,
+}: {
+  row: EmployeeVacationRow;
+  deletingId: string | null;
+  onAskDelete: (id: string | null) => void;
+  onConfirmDelete: (id: string) => void;
+  busy: boolean;
+}) {
+  const totalTaken = row.records.reduce((sum, r) => sum + r.days, 0);
+  const cumulativeEntitled = row.daysAvailable + totalTaken;
+  const sorted = [...row.records].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const ledger = sorted.reduce<{ record: (typeof sorted)[number]; balance: number }[]>((acc, r) => {
+    const prevBalance = acc.length > 0 ? acc[acc.length - 1].balance : cumulativeEntitled;
+    return [...acc, { record: r, balance: prevBalance - r.days }];
+  }, []);
+
+  return (
+    <div className="mt-1.5 overflow-x-auto rounded-lg border border-admin-border">
+      <table className="w-full text-left text-[0.8rem]">
+        <thead>
+          <tr className="border-b border-admin-border bg-admin-bg/60 text-admin-ink-soft">
+            <th className="px-3 py-2 font-medium">Periodo</th>
+            <th className="px-3 py-2 text-right font-medium">Días tomados</th>
+            <th className="px-3 py-2 text-right font-medium">Saldo restante</th>
+            <th className="px-3 py-2 text-right font-medium">Pago</th>
+            <th className="px-3 py-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="border-b border-admin-border">
+            <td className="px-3 py-2 text-admin-ink-soft" colSpan={2}>
+              Días acumulados a la fecha
+            </td>
+            <td className="px-3 py-2 text-right font-data tabular-nums font-semibold text-admin-ink">{cumulativeEntitled}</td>
+            <td></td>
+            <td></td>
+          </tr>
+          {ledger.map(({ record: r, balance }) => (
+            <tr key={r.id} className="border-b border-admin-border last:border-0">
+              <td className="px-3 py-2 text-admin-ink">
+                {fmtDate(r.startDate)} al {fmtDate(r.endDate)}
+              </td>
+              <td className="px-3 py-2 text-right font-data tabular-nums text-admin-ink">{r.days}</td>
+              <td className="px-3 py-2 text-right font-data tabular-nums font-semibold text-admin-ink">{balance}</td>
+              <td className="px-3 py-2 text-right font-data tabular-nums text-admin-ink">{fmtMoney(r.pay.total)}</td>
+              <td className="px-3 py-2">
+                <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+                  <Link href={`/admin/vacaciones/${r.id}/imprimir`} target="_blank" className="font-semibold text-admin-primary hover:underline">
+                    Imprimir
+                  </Link>
+                  {deletingId === r.id ? (
+                    <span className="flex items-center gap-2">
+                      <span className="text-admin-bad-text">¿Borrar?</span>
+                      <button type="button" disabled={busy} onClick={() => onConfirmDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline disabled:opacity-60">
+                        Sí
+                      </button>
+                      <button type="button" onClick={() => onAskDelete(null)} className="text-admin-ink-soft hover:underline">
+                        No
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => onAskDelete(r.id)} className="font-semibold text-admin-bad-text hover:underline">
+                      Borrar
+                    </button>
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

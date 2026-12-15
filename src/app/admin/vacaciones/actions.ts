@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { createVacationRecord, deleteVacationRecord, PRIMA_VACACIONAL_PCT } from "@/lib/vacaciones";
 import { logAction } from "@/lib/history";
-import { getProfileById, updateEmployeeAguinaldoDays, updateEmployeePrimaVacacionalPct, updateEmployeePrimaVacacionalDiasOverride } from "@/lib/profiles";
+import {
+  getProfileById,
+  updateEmployeeAguinaldoDays,
+  updateEmployeePrimaVacacionalPct,
+  updateEmployeePrimaVacacionalDiasOverride,
+  resetVacacionesOverrides,
+} from "@/lib/profiles";
 
 export interface VacationActionResult {
   ok: boolean;
@@ -88,6 +94,20 @@ export async function updatePrimaVacacionalDiasAction(employeeId: string, days: 
 
   const employee = await getProfileById(employeeId);
   await logAction(session.uid, "Cambió días de prima vacacional", `${employee?.full_name ?? employeeId} · ${days} días`);
+  revalidatePath("/admin/vacaciones");
+  return { ok: true };
+}
+
+export async function resetVacacionesOverridesAction(): Promise<VacationActionResult> {
+  const session = await requireAdminSession();
+
+  try {
+    await resetVacacionesOverrides();
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo restablecer." };
+  }
+
+  await logAction(session.uid, "Regresó aguinaldo y prima vacacional a los mínimos de ley", "Todas las empleadas");
   revalidatePath("/admin/vacaciones");
   return { ok: true };
 }

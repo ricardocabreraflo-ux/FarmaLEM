@@ -1,6 +1,11 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { EditPrimaVacacionalPct } from "@/components/admin/EditPrimaVacacionalPct";
 import { EditPrimaVacacionalDias } from "@/components/admin/EditPrimaVacacionalDias";
+import { VacationRecordModal } from "@/components/admin/VacationRecordModal";
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -10,12 +15,17 @@ export interface PrimaVacacionalRow {
   employeeId: string;
   fullName: string;
   shift: string;
+  dailyRate: number;
+  daysAvailable: number;
   proportionalDays: number;
   primaPct: number;
   primaAmount: number;
 }
 
 export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] }) {
+  const router = useRouter();
+  const [modalFor, setModalFor] = useState<PrimaVacacionalRow | null>(null);
+
   if (rows.length === 0) return null;
 
   return (
@@ -58,20 +68,44 @@ export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] })
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right font-data tabular-nums font-semibold text-admin-ink">{fmtMoney(row.primaAmount)}</td>
-                <td className="px-4 py-3 text-right">
-                  <Link
-                    href={`/admin/vacaciones/prima-vacacional/${row.employeeId}/imprimir`}
-                    target="_blank"
-                    className="font-semibold text-admin-primary hover:underline"
-                  >
-                    Imprimir
-                  </Link>
+                <td className="px-4 py-3">
+                  <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+                    <Link
+                      href={`/admin/vacaciones/prima-vacacional/${row.employeeId}/imprimir`}
+                      target="_blank"
+                      className="font-semibold text-admin-primary hover:underline"
+                    >
+                      Imprimir
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setModalFor(row)}
+                      className="rounded-full bg-admin-primary px-4 py-1.5 text-[0.8rem] font-semibold text-white"
+                    >
+                      Registrar
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {modalFor && (
+        <VacationRecordModal
+          employeeId={modalFor.employeeId}
+          fullName={modalFor.fullName}
+          dailyRate={modalFor.dailyRate}
+          daysAvailable={modalFor.daysAvailable}
+          defaultPrimaPct={modalFor.primaPct}
+          onClose={() => setModalFor(null)}
+          onSaved={() => {
+            setModalFor(null);
+            router.refresh();
+          }}
+        />
+      )}
     </section>
   );
 }

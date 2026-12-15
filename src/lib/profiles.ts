@@ -51,6 +51,15 @@ export async function updateEmployeePrimaVacacionalDiasOverride(employeeId: stri
   if (error) throw new Error(error.message);
 }
 
+/** Regresa aguinaldo, prima vacacional y días editados a los mínimos de ley (null) para todas las empleadas. */
+export async function resetVacacionesOverrides(): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("profiles")
+    .update({ aguinaldo_days: null, prima_vacacional_pct: null, prima_vacacional_dias_override: null })
+    .eq("role", "employee");
+  if (error) throw new Error(error.message);
+}
+
 export async function getProfileByUsername(username: string): Promise<Profile | null> {
   const { data, error } = await supabaseAdmin().from("profiles").select().eq("username", username.toLowerCase()).single();
   if (error) return null;

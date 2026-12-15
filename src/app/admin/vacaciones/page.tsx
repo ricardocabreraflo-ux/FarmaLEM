@@ -21,6 +21,7 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VacationsList, type EmployeeVacationRow } from "@/components/admin/VacationsList";
 import { PrimaVacacionalSection } from "@/components/admin/PrimaVacacionalSection";
+import { ResetVacacionesValuesButton } from "@/components/admin/ResetVacacionesValuesButton";
 
 export const metadata: Metadata = { title: "Vacaciones y aguinaldo" };
 export const dynamic = "force-dynamic";
@@ -76,13 +77,16 @@ export default async function VacacionesPage() {
     <AdminShell activeHref="/admin/vacaciones" userName={profile?.full_name ?? "Sin nombre"} userRole={session.role}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-2xl text-admin-ink">Vacaciones y aguinaldo</h1>
-        <Link
-          href={`/admin/vacaciones/aguinaldo/imprimir?anio=${year}`}
-          target="_blank"
-          className="rounded-full border border-admin-border px-5 py-2.5 text-[0.85rem] font-semibold text-admin-ink"
-        >
-          Imprimir aguinaldo {year}
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/admin/vacaciones/aguinaldo/imprimir?anio=${year}`}
+            target="_blank"
+            className="rounded-full border border-admin-border px-5 py-2.5 text-[0.85rem] font-semibold text-admin-ink"
+          >
+            Imprimir aguinaldo {year}
+          </Link>
+          <ResetVacacionesValuesButton />
+        </div>
       </div>
       <p className="mt-1.5 text-[0.86rem] text-admin-ink-soft">
         Calculado con la fecha de ingreso y el salario diario de cada empleada. Usa los mínimos de la Ley Federal del Trabajo vigente: tabla de
@@ -105,6 +109,8 @@ export default async function VacacionesPage() {
             employeeId: row.employeeId,
             fullName: row.fullName,
             shift: row.shift,
+            dailyRate: row.dailyRate,
+            daysAvailable: row.daysAvailable,
             proportionalDays,
             primaPct: row.primaPct,
             primaAmount: vacationPay(proportionalDays, row.dailyRate, row.primaPct).prima,
