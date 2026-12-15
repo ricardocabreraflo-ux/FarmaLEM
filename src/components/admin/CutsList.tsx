@@ -79,6 +79,7 @@ function fmtDate(v: string) {
 interface Row extends Cut {
   employeeName: string;
   photoUrl: string | null;
+  nominaAmount: number | null;
 }
 
 export function CutsList({ cuts, isAdmin, canReview, employees }: { cuts: Row[]; isAdmin: boolean; canReview: boolean; employees: Profile[] }) {
@@ -171,6 +172,7 @@ export function CutsList({ cuts, isAdmin, canReview, employees }: { cuts: Row[];
               <th className="px-3 py-2.5 text-right font-medium">Efectivo</th>
               <th className="px-3 py-2.5 text-right font-medium">Tarjeta</th>
               <th className="px-3 py-2.5 text-right font-medium">Efectivo entregado</th>
+              {isAdmin && <th className="px-3 py-2.5 text-right font-medium">Salarios</th>}
               <th className="px-3 py-2.5 font-medium">Estado</th>
               {canReview && <th className="sticky right-0 z-20 border-l border-admin-border px-2 py-2.5"></th>}
               {isAdmin && <th className="px-2 py-2.5 font-medium">Nota</th>}
@@ -198,7 +200,9 @@ export function CutsList({ cuts, isAdmin, canReview, employees }: { cuts: Row[];
         </table>
       </div>
 
-      {editingCut && <EditCutModal cut={editingCut} employees={employees} onClose={() => setEditingCut(null)} />}
+      {editingCut && (
+        <EditCutModal cut={editingCut} employees={employees} nominaAmount={editingCut.nominaAmount} onClose={() => setEditingCut(null)} />
+      )}
       {notingCut && <CutNoteModal cutId={notingCut.id} initialNotes={notingCut.notes} onClose={() => setNotingCut(null)} />}
       {viewingBreakdown && viewingBreakdown.cash_breakdown && (
         <CutBreakdownModal breakdown={viewingBreakdown.cash_breakdown} cashDelivered={viewingBreakdown.cash_delivered} onClose={() => setViewingBreakdown(null)} />
@@ -249,6 +253,11 @@ function CutRow({
       <td className="px-3 py-2.5 text-right font-data tabular-nums text-admin-ink-soft">{fmtMoney(cut.cash)}</td>
       <td className="px-3 py-2.5 text-right font-data tabular-nums text-admin-ink-soft">{fmtMoney(cut.card)}</td>
       <td className="px-3 py-2.5 text-right font-data tabular-nums text-admin-ink-soft">{fmtMoney(cut.cash_delivered)}</td>
+      {isAdmin && (
+        <td className="px-3 py-2.5 text-right font-data tabular-nums text-admin-ink-soft">
+          {cut.nominaAmount != null ? fmtMoney(cut.nominaAmount) : "—"}
+        </td>
+      )}
       <td className="px-3 py-2.5">
         <span className={`rounded-full px-2.5 py-1 text-[0.76rem] font-semibold ${STATUS_STYLE[status]}`}>{status}</span>
       </td>

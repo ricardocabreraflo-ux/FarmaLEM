@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/admin-auth";
 import { mexicoCityToday } from "@/lib/dates";
 import { getProfileById, listProfiles } from "@/lib/profiles";
 import { listCutsForMonth, listCutsForRange, getCutPhotoUrl, getPendingCashCollection } from "@/lib/cuts";
+import { findNominaWithdrawal } from "@/lib/withdrawals";
 import { hasCapability } from "@/lib/panel-modules";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { CutsList } from "@/components/admin/CutsList";
@@ -80,6 +81,7 @@ export default async function CortesPage({
       ...cut,
       employeeName: nameById.get(cut.employee_id) ?? "Desconocido",
       photoUrl: cut.photo_path ? await getCutPhotoUrl(cut.photo_path) : null,
+      nominaAmount: (await findNominaWithdrawal(cut.cut_date, cut.shift, cut.employee_id))?.amount ?? null,
     }))
   );
 

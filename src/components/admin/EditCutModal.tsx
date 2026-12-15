@@ -14,11 +14,21 @@ function fmtCapturedAt(iso: string) {
   return new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export function EditCutModal({ cut, employees, onClose }: { cut: Cut; employees: Profile[]; onClose: () => void }) {
+export function EditCutModal({
+  cut,
+  employees,
+  nominaAmount,
+  onClose,
+}: {
+  cut: Cut;
+  employees: Profile[];
+  nominaAmount: number | null;
+  onClose: () => void;
+}) {
   const [state, formAction, pending] = useActionState<CutFormState | undefined, FormData>(updateCutForm, undefined);
   const [total, setTotal] = useState(String(cut.total));
   const [card, setCard] = useState(String(cut.card));
-  const [nomina, setNomina] = useState("");
+  const [nomina, setNomina] = useState(nominaAmount != null ? String(nominaAmount) : "");
 
   const totalNum = Number(total || 0);
   const cardNum = Number(card || 0);
@@ -98,7 +108,11 @@ export function EditCutModal({ cut, employees, onClose }: { cut: Cut; employees:
             <label className="block text-[0.85rem] font-semibold text-admin-ink sm:col-span-2">
               Pago de nómina de esta semana <span className="font-normal text-admin-ink-soft">(si se pagó de este corte)</span>
               <input name="nomina" type="number" min="0" step="0.01" placeholder="0.00" value={nomina} onChange={(e) => setNomina(e.target.value)} className={inputClass} />
-              <span className="mt-1 block font-normal text-admin-ink-soft">Se registra como salida de nómina en Salidas de efectivo.</span>
+              <span className="mt-1 block font-normal text-admin-ink-soft">
+                {nominaAmount != null
+                  ? "Ya se registró esta salida en Salidas de efectivo — cambia el monto si fue diferente, o déjalo igual."
+                  : "Se registra como salida de nómina en Salidas de efectivo."}
+              </span>
             </label>
           </div>
 
