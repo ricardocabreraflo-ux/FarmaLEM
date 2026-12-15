@@ -153,7 +153,7 @@ export function CutsList({ cuts, isAdmin, canReview, employees }: { cuts: Row[];
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[0.86rem]">
           <thead>
-            <tr className="sticky top-16 z-10 border-b border-admin-border bg-admin-surface text-admin-ink-soft [&>th]:bg-admin-surface">
+            <tr className="border-b border-admin-border bg-admin-surface text-admin-ink-soft">
               {isAdmin && (
                 <th className="px-2 py-2.5">
                   <input
