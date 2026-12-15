@@ -45,6 +45,9 @@ export function CutForm({
   const [cashBreakdown, setCashBreakdown] = useState<Record<string, number> | null>(null);
   const [showDenomModal, setShowDenomModal] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
+  const [coveringName, setCoveringName] = useState("");
+  const [employeeSel, setEmployeeSel] = useState(employees[0]?.id ?? "");
+  const isOther = employeeSel === "__other__";
   const hydratedRef = useRef(false);
 
   // Recupera lo que ya se había escrito si la página se tuvo que recargar a
@@ -130,13 +133,37 @@ export function CutForm({
         {employees.length > 0 && (
           <label className="block text-[0.85rem] font-semibold text-admin-ink">
             Empleado
-            <select name="employeeId" className={inputClass}>
+            <select
+              name={isOther ? undefined : "employeeId"}
+              value={employeeSel}
+              onChange={(e) => setEmployeeSel(e.target.value)}
+              className={inputClass}
+            >
               {employees.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.full_name}
+                  {e.active ? "" : " (inactiva)"}
                 </option>
               ))}
+              <option value="__other__">Otra persona (cubrió el turno)…</option>
             </select>
+            {isOther && (
+              <>
+                <input type="hidden" name="employeeId" value="__other__" />
+                <input
+                  name="coveringName"
+                  type="text"
+                  required
+                  placeholder="Nombre de quien cubrió"
+                  value={coveringName}
+                  onChange={(e) => setCoveringName(e.target.value)}
+                  className={`${inputClass} mt-2`}
+                />
+                <span className="mt-1 block font-normal text-admin-ink-soft">
+                  Se guarda solo para este corte; no se agrega como empleada fija.
+                </span>
+              </>
+            )}
           </label>
         )}
 

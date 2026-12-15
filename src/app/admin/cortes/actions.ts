@@ -19,7 +19,7 @@ import {
 } from "@/lib/cuts";
 import { recalculateBonusWeekCovering } from "@/lib/bonuses";
 import { createWithdrawal, findNominaWithdrawal, updateWithdrawalAmount } from "@/lib/withdrawals";
-import { getProfileById } from "@/lib/profiles";
+import { getProfileById, createCoveringEmployee } from "@/lib/profiles";
 import { hasCapability } from "@/lib/panel-modules";
 import { logAction } from "@/lib/history";
 import { sendCutWhatsAppNotification } from "@/lib/whatsapp";
@@ -56,6 +56,7 @@ export async function createCutForm(_prevState: CutFormState | undefined, formDa
   const cutDate = String(formData.get("cutDate") ?? "");
   const shift = String(formData.get("shift") ?? "");
   const requestedEmployeeId = String(formData.get("employeeId") ?? "");
+  const coveringName = String(formData.get("coveringName") ?? "").trim();
   const total = Number(formData.get("total") ?? 0);
   const cash = Number(formData.get("cash") ?? 0);
   const card = Number(formData.get("card") ?? 0);
@@ -65,15 +66,24 @@ export async function createCutForm(_prevState: CutFormState | undefined, formDa
   const photo = formData.get("photo");
   const cashBreakdown = parseCashBreakdown(formData.get("cashBreakdown"));
 
-  // Una empleada solo puede capturar su propio corte; solo administración
-  // puede elegir a nombre de quién se está capturando.
-  const employeeId = session.role === "admin" && requestedEmployeeId ? requestedEmployeeId : session.uid;
-
   if (!cutDate || !shift) return { error: "Fecha y turno son obligatorios." };
   if (session.role !== "admin" && cutDate < mexicoCityToday().slice(0, 7) + "-01") {
     return { error: "Ya no puedes capturar un corte de un mes anterior — pídele a administración que lo agregue." };
   }
   if (Math.abs(cash + card - total) >= 0.01) return { error: "Efectivo + tarjeta debe ser igual a la venta total." };
+  if (session.role === "admin" && requestedEmployeeId === "__other__" && !coveringName) {
+    return { error: "Escribe el nombre de quién cubrió el turno." };
+  }
+
+  // Una empleada solo puede capturar su propio corte; solo administración
+  // puede elegir a nombre de quién se está capturando (incluida una persona
+  // que cubrió el turno sin estar dada de alta, creándole un perfil mínimo).
+  let employeeId: string;
+  if (session.role === "admin" && requestedEmployeeId === "__other__") {
+    employeeId = await createCoveringEmployee(coveringName, shift);
+  } else {
+    employeeId = session.role === "admin" && requestedEmployeeId ? requestedEmployeeId : session.uid;
+  }
 
   // Ya existe un corte de esa fecha/turno/empleado (choca con el índice único cuts_one_shift).
   // Si todavía no se aprueba, se deja corregir en el momento en vez de tronar con un error

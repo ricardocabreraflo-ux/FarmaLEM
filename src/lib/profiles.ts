@@ -1,6 +1,8 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import type { ProfileRole } from "@/lib/admin-auth";
+import { hashPassword } from "@/lib/password";
 
 export interface Profile {
   id: string;
@@ -195,4 +197,41 @@ export async function profileHasHistory(id: string): Promise<boolean> {
 export async function deleteProfile(id: string): Promise<void> {
   const { error } = await supabaseAdmin().from("profiles").delete().eq("id", id);
   if (error) throw new Error(`No se pudo eliminar el empleado: ${error.message}`);
+}
+
+function slugUsername(name: string): string {
+  return (
+    name
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "cubre"
+  );
+}
+
+/**
+ * Crea un perfil mínimo e inactivo para alguien que cubrió un turno sin ser una
+ * empleada regular (p.ej. una suplencia de un solo día). Queda marcado como
+ * inactivo para no aparecer en nómina, vacaciones ni bonos automáticos — solo
+ * sirve para que el corte tenga a quién ligarse y su nombre quede en el historial.
+ */
+export async function createCoveringEmployee(fullName: string, shift: string): Promise<string> {
+  const username = `cubre-${slugUsername(fullName)}-${Date.now().toString(36).slice(-6)}`;
+  const { data, error } = await supabaseAdmin()
+    .from("profiles")
+    .insert({
+      username,
+      full_name: fullName,
+      role: "employee",
+      shift,
+      daily_rate: 0,
+      active: false,
+      password_hash: hashPassword(randomBytes(16).toString("hex")),
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
 }

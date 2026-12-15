@@ -13,7 +13,11 @@ export default async function NewCutPage() {
   const profile = await getProfileById(session.uid);
 
   const employees =
-    session.role === "admin" ? (await listProfiles()).filter((e) => e.role === "employee" && e.active) : [];
+    session.role === "admin"
+      ? (await listProfiles())
+          .filter((e) => e.role === "employee")
+          .sort((a, b) => Number(b.active) - Number(a.active))
+      : [];
 
   const canChooseShift = session.role === "admin" || !profile?.shift || profile.shift === "Administración";
   const defaultShift = profile?.shift && profile.shift !== "Administración" ? profile.shift : "Matutino";
