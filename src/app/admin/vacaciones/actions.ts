@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { createVacationRecord, deleteVacationRecord, PRIMA_VACACIONAL_PCT } from "@/lib/vacaciones";
 import { logAction } from "@/lib/history";
-import { getProfileById, updateEmployeeAguinaldoDays, updateEmployeePrimaVacacionalPct } from "@/lib/profiles";
+import { getProfileById, updateEmployeeAguinaldoDays, updateEmployeePrimaVacacionalPct, updateEmployeePrimaVacacionalDiasOverride } from "@/lib/profiles";
 
 export interface VacationActionResult {
   ok: boolean;
@@ -72,6 +72,22 @@ export async function updatePrimaVacacionalPctAction(employeeId: string, pct: nu
 
   const employee = await getProfileById(employeeId);
   await logAction(session.uid, "Cambió % de prima vacacional", `${employee?.full_name ?? employeeId} · ${pct}%`);
+  revalidatePath("/admin/vacaciones");
+  return { ok: true };
+}
+
+export async function updatePrimaVacacionalDiasAction(employeeId: string, days: number): Promise<VacationActionResult> {
+  const session = await requireAdminSession();
+  if (!(days >= 0)) return { ok: false, error: "Los días no pueden ser negativos." };
+
+  try {
+    await updateEmployeePrimaVacacionalDiasOverride(employeeId, days);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo actualizar." };
+  }
+
+  const employee = await getProfileById(employeeId);
+  await logAction(session.uid, "Cambió días de prima vacacional", `${employee?.full_name ?? employeeId} · ${days} días`);
   revalidatePath("/admin/vacaciones");
   return { ok: true };
 }

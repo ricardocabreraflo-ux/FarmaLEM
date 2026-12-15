@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EditPrimaVacacionalPct } from "@/components/admin/EditPrimaVacacionalPct";
+import { EditPrimaVacacionalDias } from "@/components/admin/EditPrimaVacacionalDias";
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -22,7 +24,7 @@ export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] })
         <h2 className="font-display text-base text-admin-ink">Prima vacacional</h2>
         <p className="mt-0.5 text-[0.78rem] text-admin-ink-soft">
           Lo que llevaría ganado de prima vacacional de forma proporcional a hoy, aunque todavía no cumpla su próximo aniversario — aparte del
-          aguinaldo. El % es editable por empleada en la tabla de arriba. Cada quien tiene su propio recibo para imprimir y firmar.
+          aguinaldo. Los días y el % son editables por empleada aquí mismo. Cada quien tiene su propio recibo para imprimir y firmar.
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -43,8 +45,18 @@ export function PrimaVacacionalSection({ rows }: { rows: PrimaVacacionalRow[] })
                   <span className="font-semibold text-admin-ink">{row.fullName}</span>
                   <p className="text-[0.76rem] text-admin-ink-soft">{row.shift}</p>
                 </td>
-                <td className="px-4 py-3 text-right font-data tabular-nums text-admin-ink">{row.proportionalDays.toFixed(2)}</td>
-                <td className="px-4 py-3 text-right text-admin-ink-soft">{row.primaPct}%</td>
+                <td className="px-4 py-3 text-right">
+                  <span className="block font-data tabular-nums text-admin-ink">{row.proportionalDays.toFixed(2)}</span>
+                  <div className="mt-0.5 flex justify-end">
+                    <EditPrimaVacacionalDias employeeId={row.employeeId} days={row.proportionalDays} />
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <span className="block text-admin-ink-soft">{row.primaPct}%</span>
+                  <div className="mt-0.5 flex justify-end">
+                    <EditPrimaVacacionalPct employeeId={row.employeeId} pct={row.primaPct} />
+                  </div>
+                </td>
                 <td className="px-4 py-3 text-right font-data tabular-nums font-semibold text-admin-ink">{fmtMoney(row.primaAmount)}</td>
                 <td className="px-4 py-3 text-right">
                   <Link

@@ -98,14 +98,18 @@ export default async function VacacionesPage() {
       <VacationsList rows={rows} year={year} />
 
       <PrimaVacacionalSection
-        rows={rows.map((r) => ({
-          employeeId: r.employeeId,
-          fullName: r.fullName,
-          shift: r.shift,
-          proportionalDays: r.proportionalVacation?.proportionalDays ?? 0,
-          primaPct: r.primaPct,
-          primaAmount: r.proportionalVacation?.pay.prima ?? 0,
-        }))}
+        rows={activeEmployees.map((e) => {
+          const row = rows.find((r) => r.employeeId === e.id)!;
+          const proportionalDays = e.prima_vacacional_dias_override ?? row.proportionalVacation?.proportionalDays ?? 0;
+          return {
+            employeeId: row.employeeId,
+            fullName: row.fullName,
+            shift: row.shift,
+            proportionalDays,
+            primaPct: row.primaPct,
+            primaAmount: vacationPay(proportionalDays, row.dailyRate, row.primaPct).prima,
+          };
+        })}
       />
     </AdminShell>
   );

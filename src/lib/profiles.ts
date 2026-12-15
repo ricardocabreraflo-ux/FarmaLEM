@@ -24,6 +24,7 @@ export interface Profile {
   aguinaldo_days: number | null;
   prima_vacacional_pct: number | null;
   prima_dominical_pct: number | null;
+  prima_vacacional_dias_override: number | null;
 }
 
 /** Días de aguinaldo a pagar a esta empleada — null usa el mínimo de ley (ver AGUINALDO_DAYS en src/lib/vacaciones.ts). */
@@ -41,6 +42,12 @@ export async function updateEmployeePrimaVacacionalPct(employeeId: string, pct: 
 /** % de prima dominical de esta empleada — null usa el mínimo de ley (ver PRIMA_DOMINICAL_PCT en src/lib/percepciones.ts). */
 export async function updateEmployeePrimaDominicalPct(employeeId: string, pct: number | null): Promise<void> {
   const { error } = await supabaseAdmin().from("profiles").update({ prima_dominical_pct: pct }).eq("id", employeeId);
+  if (error) throw new Error(error.message);
+}
+
+/** Días a usar en la sección de Prima vacacional proporcional a hoy — null usa el cálculo automático (proportionalVacationToDate). */
+export async function updateEmployeePrimaVacacionalDiasOverride(employeeId: string, days: number | null): Promise<void> {
+  const { error } = await supabaseAdmin().from("profiles").update({ prima_vacacional_dias_override: days }).eq("id", employeeId);
   if (error) throw new Error(error.message);
 }
 

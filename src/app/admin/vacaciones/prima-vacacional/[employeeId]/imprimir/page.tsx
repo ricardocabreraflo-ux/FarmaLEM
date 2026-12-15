@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { getProfileById } from "@/lib/profiles";
 import { mexicoCityToday } from "@/lib/dates";
-import { yearsCompleted, proportionalVacationToDate, PRIMA_VACACIONAL_PCT } from "@/lib/vacaciones";
+import { yearsCompleted, proportionalVacationToDate, vacationPay, PRIMA_VACACIONAL_PCT } from "@/lib/vacaciones";
 import { PrintButton } from "@/components/admin/PrintButton";
 
 export const metadata: Metadata = { title: "Prima vacacional" };
@@ -28,8 +28,8 @@ export default async function PrimaVacacionalImprimirPage({ params }: { params: 
   const years = employee.hire_date ? yearsCompleted(employee.hire_date, today) : null;
   const primaPct = employee.prima_vacacional_pct ?? PRIMA_VACACIONAL_PCT;
   const proportional = proportionalVacationToDate(employee.hire_date, employee.daily_rate, today, primaPct);
-  const proportionalDays = proportional?.proportionalDays ?? 0;
-  const pay = proportional?.pay ?? { base: 0, prima: 0, total: 0 };
+  const proportionalDays = employee.prima_vacacional_dias_override ?? proportional?.proportionalDays ?? 0;
+  const pay = vacationPay(proportionalDays, employee.daily_rate, primaPct);
 
   return (
     <main className="mx-auto w-full max-w-[760px] bg-white px-6 py-10 text-slate-900">
