@@ -22,6 +22,6 @@ export async function updatePrimaDominicalPctAction(employeeId: string, pct: num
 
   const employee = await getProfileById(employeeId);
   await logAction(session.uid, "Cambió % de prima dominical", `${employee?.full_name ?? employeeId} · ${pct}%`);
-  revalidatePath("/admin/prima-dominical");
+  revalidatePath("/admin/vacaciones");
   return { ok: true };
 }

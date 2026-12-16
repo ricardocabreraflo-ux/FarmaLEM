@@ -48,7 +48,7 @@ export default async function PrimaDominicalImprimirPage({ searchParams }: { sea
     <main className="mx-auto w-full max-w-[760px] bg-white px-6 py-10 text-slate-900">
       <style>{`@media print { .print\\:hidden { display: none !important; } body { background: #fff; } }`}</style>
 
-      <Link href="/admin/prima-dominical" className="text-[0.85rem] font-semibold text-emerald-700 print:hidden">
+      <Link href="/admin/vacaciones" className="text-[0.85rem] font-semibold text-emerald-700 print:hidden">
         &larr; Volver a Prima dominical
       </Link>
       <div className="mt-2 flex items-center justify-between">
