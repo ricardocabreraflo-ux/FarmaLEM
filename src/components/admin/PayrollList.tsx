@@ -37,7 +37,7 @@ export function PayrollList({ rows, month }: { rows: PayrollRow[]; month: string
           </thead>
           <tbody>
             {rows.map((row) => (
-              <PayrollRowItem key={row.employeeId} row={row} month={month} />
+              <PayrollRowItem key={`${row.employeeId}-${month}`} row={row} month={month} />
             ))}
           </tbody>
         </table>
