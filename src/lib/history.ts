@@ -20,3 +20,15 @@ export async function listHistory(limit = 200): Promise<HistoryEntry[]> {
   if (error) throw new Error(`No se pudo leer el historial: ${error.message}`);
   return data as HistoryEntry[];
 }
+
+/** Kárdex de cambios de salario diario de una empleada, del más reciente al más antiguo. */
+export async function listSalaryChangesForEmployee(fullName: string): Promise<HistoryEntry[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("history")
+    .select()
+    .eq("action", "Cambió salario diario")
+    .ilike("detail", `${fullName}:%`)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`No se pudo leer el historial de salario: ${error.message}`);
+  return data as HistoryEntry[];
+}

@@ -4,10 +4,12 @@ import { useState } from "react";
 import type { Profile } from "@/lib/profiles";
 import type { Role } from "@/lib/roles";
 import { EditEmployeeModal } from "@/components/admin/EditEmployeeModal";
+import { SalaryHistoryButton } from "@/components/admin/SalaryHistoryButton";
 
 interface Row extends Profile {
   referenceLetterUrl: string | null;
   sicadExamUrl: string | null;
+  salaryChanges: { id: string; createdAt: string; detail: string; changedByName: string }[];
 }
 
 export function EmployeesList({ employees, roles, pinConfigured }: { employees: Row[]; roles: Role[]; pinConfigured: boolean }) {
@@ -43,10 +45,13 @@ export function EmployeesList({ employees, roles, pinConfigured }: { employees: 
                     {e.active ? "Activo" : "Inactivo"}
                   </span>
                 </td>
-                <td className="px-5 py-3 text-right">
-                  <button type="button" onClick={() => setEditing(e)} className="font-semibold text-admin-primary hover:underline">
-                    Editar
-                  </button>
+                <td className="px-5 py-3">
+                  <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+                    <SalaryHistoryButton row={{ fullName: e.full_name, changes: e.salaryChanges }} />
+                    <button type="button" onClick={() => setEditing(e)} className="font-semibold text-admin-primary hover:underline">
+                      Editar
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
