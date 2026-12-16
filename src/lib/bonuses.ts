@@ -49,7 +49,13 @@ export async function replaceBonusTiers(month: string, tiers: TierInput[], creat
 }
 
 export async function listBonusWeeks(month: string): Promise<BonusWeek[]> {
-  const { data, error } = await supabaseAdmin().from("bonus_weeks").select().eq("month", month).order("week");
+  const { data, error } = await supabaseAdmin()
+    .from("bonus_weeks")
+    .select()
+    .eq("month", month)
+    .order("week")
+    .order("shift")
+    .order("employee_id");
   if (error) throw new Error(`No se pudieron leer los bonos semanales: ${error.message}`);
   return data as BonusWeek[];
 }
