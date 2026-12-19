@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { upsertAttendance } from "@/lib/attendance";
+import { upsertAttendance, listAttendanceForRange } from "@/lib/attendance";
 import { mexicoCityToday, mondayOf, addDays } from "@/lib/dates";
 import type { Profile } from "@/lib/profiles";
 import { sendPunchWhatsAppNotification } from "@/lib/whatsapp";
@@ -46,6 +46,9 @@ const WEEKEND_SALIDA_TARGET: Record<number, { hour: number; minute: number }> = 
 
 /** Colchón de 5 min después de la hora de apertura (minutos 1-5 no cuentan); el retardo arranca en el minuto 6. */
 const LATE_GRACE_MINUTES = 5;
+
+/** Jornada entre semana, igual en los dos turnos (Matutino 8am-3pm, Vespertino 3pm-10pm) — para sacar pesos por minuto de retardo. */
+const SHIFT_MINUTES = 7 * 60;
 
 function mexicoCityTimeOfDay(iso: string): { hour: number; minute: number } {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(
@@ -97,6 +100,88 @@ export async function countLateEntriesThisWeek(employeeId: string): Promise<numb
     .lte("occurred_at", end);
   if (error) throw new Error(`No se pudo contar los retardos: ${error.message}`);
   return count ?? 0;
+}
+
+export interface LatenessWeekDetail {
+  workDate: string;
+  lateMinutes: number;
+  chargeable: boolean;
+  charge: number;
+}
+
+export interface WeeklyLatenessCharge {
+  lateCount: number;
+  chargeableCount: number;
+  totalCharge: number;
+  details: LatenessWeekDetail[];
+}
+
+/**
+ * Retardos (Entradas con is_late) de un empleado en la semana Lunes-Domingo
+ * que empieza en esa fecha. Los primeros 2 retardos de la semana quedan solo
+ * como aviso (igual que antes); a partir del 3° sí se cobra: minutos tarde ×
+ * (sueldo del día de esa fecha ÷ minutos de la jornada, 7h). Usa el sueldo
+ * que quedó guardado en asistencia ese día, no el sueldo actual, para que un
+ * aumento de sueldo no cambie lo que ya se cobró en semanas pasadas.
+ */
+export async function weeklyLatenessCharge(employeeId: string, monday: string): Promise<WeeklyLatenessCharge> {
+  const sunday = addDays(monday, 6);
+  const [{ data: lateEvents, error }, attendanceRows] = await Promise.all([
+    supabaseAdmin()
+      .from("time_clock_events")
+      .select("occurred_at, late_minutes")
+      .eq("employee_id", employeeId)
+      .eq("event_type", "Entrada")
+      .eq("is_late", true)
+      .gte("occurred_at", dayRange(monday).start)
+      .lte("occurred_at", dayRange(sunday).end)
+      .order("occurred_at", { ascending: true }),
+    listAttendanceForRange(monday, sunday),
+  ]);
+  if (error) throw new Error(`No se pudieron leer los retardos: ${error.message}`);
+
+  const rateByDate = new Map(attendanceRows.filter((a) => a.employee_id === employeeId).map((a) => [a.work_date, a.rate]));
+
+  const details: LatenessWeekDetail[] = (lateEvents as { occurred_at: string; late_minutes: number | null }[]).map((e, idx) => {
+    const workDate = dateInMexico(e.occurred_at);
+    const lateMinutes = e.late_minutes ?? 0;
+    const chargeable = idx >= 2;
+    const rate = rateByDate.get(workDate) ?? 0;
+    const charge = chargeable ? Math.round(lateMinutes * (rate / SHIFT_MINUTES) * 100) / 100 : 0;
+    return { workDate, lateMinutes, chargeable, charge };
+  });
+
+  return {
+    lateCount: details.length,
+    chargeableCount: details.filter((d) => d.chargeable).length,
+    totalCharge: Math.round(details.reduce((sum, d) => sum + d.charge, 0) * 100) / 100,
+    details,
+  };
+}
+
+/**
+ * Si esa fecha es el último día que le toca trabajar al empleado esta semana
+ * (Lunes-Domingo) — para anunciar el cobro de retardos justo antes de que
+ * marque su Salida. Entre semana el turno fijo siempre es Lunes-Viernes;
+ * quién dobla el fin de semana se alterna y lo dice el calendario de turnos
+ * (shift_schedule). Si esa semana no tiene calendario capturado (no se ha
+ * generado todavía), se asume que su último día es el viernes.
+ */
+export async function isLastWorkdayOfWeek(employeeId: string, date: string): Promise<boolean> {
+  const monday = mondayOf(date);
+  const sunday = addDays(monday, 6);
+  const { data, error } = await supabaseAdmin()
+    .from("shift_schedule")
+    .select("work_date")
+    .eq("employee_id", employeeId)
+    .gte("work_date", monday)
+    .lte("work_date", sunday)
+    .order("work_date", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`No se pudo leer el calendario de turnos: ${error.message}`);
+  const lastScheduled = (data as { work_date: string }[] | null)?.[0]?.work_date;
+  if (lastScheduled) return lastScheduled === date;
+  return new Date(`${date}T12:00:00`).getDay() === 5; // viernes, de reserva si no hay calendario esa semana
 }
 
 function dayRange(date: string) {

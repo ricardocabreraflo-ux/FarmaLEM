@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireSession } from "@/lib/admin-auth";
 import { getProfileById } from "@/lib/profiles";
-import { lastEventToday, mexicoCityToday, listEventsForEmployeeRange, pairPunchesByDay, countLateEntriesThisWeek } from "@/lib/time-clock";
-import { monthEnd } from "@/lib/dates";
+import { lastEventToday, mexicoCityToday, listEventsForEmployeeRange, pairPunchesByDay, countLateEntriesThisWeek, isLastWorkdayOfWeek, weeklyLatenessCharge } from "@/lib/time-clock";
+import { monthEnd, mondayOf } from "@/lib/dates";
 import { logoutToTurno } from "@/app/admin/turno/actions";
 import { PunchPanel } from "@/components/admin/PunchPanel";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -64,6 +64,13 @@ export default async function RelojPage() {
   const myTasks = await listActiveTaskDefsForShift(profile?.shift);
   const taskStatus = myTasks.length > 0 ? await getTaskChecksForDate(today) : null;
 
+  // Si lo que toca marcar ahora es la Salida y hoy es su último día de
+  // trabajo de la semana, se anuncia antes de que la marque cuánto se le va
+  // a descontar por sus retardos (si acaso) — ver isLastWorkdayOfWeek.
+  const nextIsSalida = !!last && last.event_type === "Entrada";
+  const salidaLateness =
+    nextIsSalida && (await isLastWorkdayOfWeek(session.uid, today)) ? await weeklyLatenessCharge(session.uid, mondayOf(today)) : null;
+
   return (
     <AdminShell activeHref="/admin/reloj" userName={profile?.full_name ?? "Sin nombre"} userRole={session.role}>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -91,6 +98,9 @@ export default async function RelojPage() {
                   earlyExitMinutes: last.early_exit_minutes,
                 }
               : null
+          }
+          salidaAnnouncement={
+            salidaLateness ? { lateCount: salidaLateness.lateCount, chargeableCount: salidaLateness.chargeableCount, totalCharge: salidaLateness.totalCharge } : null
           }
         />
 

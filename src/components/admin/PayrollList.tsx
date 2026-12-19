@@ -14,6 +14,7 @@ export interface PayrollRow {
   misses: number;
   salary: number;
   bonus: number;
+  latenessCharge: number;
   total: number;
   paid: boolean;
 }
@@ -30,6 +31,7 @@ export function PayrollList({ rows, month }: { rows: PayrollRow[]; month: string
               <th className="px-5 py-3 text-right font-medium">Faltas</th>
               <th className="px-5 py-3 text-right font-medium">Sueldo</th>
               <th className="px-5 py-3 text-right font-medium">Bonos</th>
+              <th className="px-5 py-3 text-right font-medium">Retardos</th>
               <th className="px-5 py-3 text-right font-medium">Total</th>
               <th className="px-5 py-3 font-medium">Estado</th>
               <th className="px-5 py-3"></th>
@@ -57,6 +59,7 @@ function PayrollRowItem({ row, month }: { row: PayrollRow; month: string }) {
       <td className="px-5 py-3 text-right text-admin-ink-soft">{row.misses}</td>
       <td className="px-5 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.salary)}</td>
       <td className="px-5 py-3 text-right font-data tabular-nums text-admin-ink">{fmtMoney(row.bonus)}</td>
+      <td className="px-5 py-3 text-right font-data tabular-nums text-admin-bad-text">{row.latenessCharge > 0 ? `-${fmtMoney(row.latenessCharge)}` : "—"}</td>
       <td className="px-5 py-3 text-right font-data tabular-nums font-bold text-admin-ink">{fmtMoney(row.total)}</td>
       <td className="px-5 py-3">
         <span className={`rounded-full px-2.5 py-1 text-[0.76rem] font-semibold ${paid ? "bg-admin-ok-bg text-admin-ok-text" : "bg-admin-pending-bg text-admin-pending-text"}`}>
