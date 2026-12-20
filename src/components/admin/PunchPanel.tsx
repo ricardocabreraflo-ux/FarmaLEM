@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { punchForSession } from "@/app/admin/reloj/actions";
 import { LatenessNotice } from "@/components/admin/LatenessNotice";
 import { EarlyExitNotice } from "@/components/admin/EarlyExitNotice";
+import { SalidaLatenessPopup } from "@/components/admin/SalidaLatenessPopup";
 
 type EventInfo = {
   type: "Entrada" | "Salida";
@@ -84,17 +85,24 @@ export function PunchPanel({
       )}
 
       {nextType === "Salida" && salidaAnnouncement && (
-        <div
-          className={`mt-3 rounded-xl border px-3 py-2.5 text-[0.84rem] font-semibold ${
-            salidaAnnouncement.chargeableCount > 0 ? "border-admin-bad-text/30 bg-admin-bad-bg text-admin-bad-text" : "border-admin-border bg-admin-primary-soft text-admin-ink"
-          }`}
-        >
-          {salidaAnnouncement.chargeableCount > 0
-            ? `Antes de marcar tu salida: esta semana llevas ${salidaAnnouncement.lateCount} retardo${salidaAnnouncement.lateCount === 1 ? "" : "s"}, se te va a descontar ${fmtMoney(salidaAnnouncement.totalCharge)} por los minutos tarde desde tu 3er retardo.`
-            : salidaAnnouncement.lateCount > 0
-              ? `Antes de marcar tu salida: llevas ${salidaAnnouncement.lateCount} retardo${salidaAnnouncement.lateCount === 1 ? "" : "s"} esta semana, pero sin descuento todavía.`
-              : "Antes de marcar tu salida: no tuviste retardos esta semana, no hay descuento."}
-        </div>
+        <>
+          <SalidaLatenessPopup
+            lateCount={salidaAnnouncement.lateCount}
+            chargeableCount={salidaAnnouncement.chargeableCount}
+            totalCharge={salidaAnnouncement.totalCharge}
+          />
+          <div
+            className={`mt-3 rounded-xl border px-3 py-2.5 text-[0.84rem] font-semibold ${
+              salidaAnnouncement.chargeableCount > 0 ? "border-admin-bad-text/30 bg-admin-bad-bg text-admin-bad-text" : "border-admin-border bg-admin-primary-soft text-admin-ink"
+            }`}
+          >
+            {salidaAnnouncement.chargeableCount > 0
+              ? `Antes de marcar tu salida: esta semana llevas ${salidaAnnouncement.lateCount} retardo${salidaAnnouncement.lateCount === 1 ? "" : "s"}, se te va a descontar ${fmtMoney(salidaAnnouncement.totalCharge)} por los minutos tarde desde tu 3er retardo.`
+              : salidaAnnouncement.lateCount > 0
+                ? `Antes de marcar tu salida: llevas ${salidaAnnouncement.lateCount} retardo${salidaAnnouncement.lateCount === 1 ? "" : "s"} esta semana, pero sin descuento todavía.`
+                : "Antes de marcar tu salida: no tuviste retardos esta semana, no hay descuento."}
+          </div>
+        </>
       )}
 
       {error && <p className="mt-2 text-[0.85rem] font-semibold text-admin-bad-text">{error}</p>}
