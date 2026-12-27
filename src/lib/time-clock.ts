@@ -44,8 +44,8 @@ const WEEKEND_SALIDA_TARGET: Record<number, { hour: number; minute: number }> = 
   0: { hour: 21, minute: 0 }, // domingo 9:00pm
 };
 
-/** Colchón de 5 min después de la hora de apertura (minutos 1-5 no cuentan); el retardo arranca en el minuto 6. */
-const LATE_GRACE_MINUTES = 5;
+/** Colchón de 10 min después de la hora de apertura (minutos 1-10 no cuentan); el retardo arranca en el minuto 11. */
+const LATE_GRACE_MINUTES = 10;
 
 /** Jornada entre semana, igual en los dos turnos (Matutino 8am-3pm, Vespertino 3pm-10pm) — para sacar pesos por minuto de retardo. */
 const SHIFT_MINUTES = 7 * 60;
