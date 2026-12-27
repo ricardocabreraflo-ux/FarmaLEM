@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdminSession } from "@/lib/admin-auth";
-import { mexicoCityToday } from "@/lib/dates";
+import { mexicoCityToday, monthEnd } from "@/lib/dates";
 import { getProfileById, listProfiles } from "@/lib/profiles";
 import { listAttendanceForMonth } from "@/lib/attendance";
 import { listBonusWeeks, listBonusTiers, earnedBonus, autoGenerateBonusWeeks, weeksOfMonth } from "@/lib/bonuses";
 import { listExtraBonuses } from "@/lib/extra-bonuses";
 import { listPayrollStatus } from "@/lib/payroll";
-import { weeklyLatenessCharge } from "@/lib/time-clock";
+import { latenessWeeksThrough } from "@/lib/time-clock";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { PayrollList, type PayrollRow } from "@/components/admin/PayrollList";
 import { MonthPicker } from "@/components/admin/MonthPicker";
+import { LatenessDiscountCheckbox } from "@/components/admin/LatenessDiscountCheckbox";
 
 export const metadata: Metadata = { title: "Sueldos y salarios" };
 export const dynamic = "force-dynamic";
@@ -48,16 +49,31 @@ export default async function SueldosPage({ searchParams }: { searchParams: Prom
 
   // Semana de ese mes (igual que Bonos semanales, por su jueves) a la que se
   // le asigna el descuento por retardos, ya calculado desde el 3er retardo.
+  // Lo que no se marque como "descontado" se sigue arrastrando a las
+  // semanas siguientes (ver latenessWeeksThrough), así que aquí se junta todo
+  // lo pendiente desde que se empezó a calcular hasta este mes, y se separa
+  // en lo de este mes (con su checkbox) y lo que venía de meses anteriores.
   const monthWeeks = weeksOfMonth(month);
-  const latenessRows = (
-    await Promise.all(
-      activeEmployees.flatMap((e) =>
-        monthWeeks.map(async (w) => ({ employeeId: e.id, employeeName: e.full_name, week: w, charge: await weeklyLatenessCharge(e.id, w.startDate) }))
-      )
-    )
-  ).filter((r) => r.charge.lateCount > 0);
+  const today = mexicoCityToday();
+  const through = monthEnd(month) > today ? today : monthEnd(month);
+  const monthWeekStarts = new Set(monthWeeks.map((w) => w.startDate));
+
+  const latenessByEmployeeRaw = await Promise.all(
+    activeEmployees.map(async (e) => ({ employee: e, weeks: await latenessWeeksThrough(e.id, through) }))
+  );
+
+  const latenessRows = latenessByEmployeeRaw.flatMap(({ employee: e, weeks: all }) =>
+    all.filter((w) => monthWeekStarts.has(w.weekStart) && w.lateCount > 0).map((w) => ({ employeeId: e.id, employeeName: e.full_name, week: w }))
+  );
+  const pendingBeforeByEmployee = new Map<string, number>();
   const latenessByEmployee = new Map<string, number>();
-  for (const r of latenessRows) latenessByEmployee.set(r.employeeId, (latenessByEmployee.get(r.employeeId) ?? 0) + r.charge.totalCharge);
+  for (const { employee: e, weeks: all } of latenessByEmployeeRaw) {
+    const priorPending = all.filter((w) => !monthWeekStarts.has(w.weekStart) && !w.discounted).reduce((sum, w) => sum + w.charge, 0);
+    const currentPending = all.filter((w) => monthWeekStarts.has(w.weekStart) && !w.discounted).reduce((sum, w) => sum + w.charge, 0);
+    pendingBeforeByEmployee.set(e.id, priorPending);
+    latenessByEmployee.set(e.id, priorPending + currentPending);
+  }
+  const totalPendingBefore = Array.from(pendingBeforeByEmployee.values()).reduce((sum, v) => sum + v, 0);
 
   const rows: PayrollRow[] = activeEmployees.map((e) => {
     const list = attendance.filter((a) => a.employee_id === e.id);
@@ -129,10 +145,11 @@ export default async function SueldosPage({ searchParams }: { searchParams: Prom
       <section className="mt-8">
         <h2 className="font-display text-lg text-admin-ink">Retardos</h2>
         <p className="mt-1 text-[0.86rem] text-admin-ink-soft">
-          Los primeros 2 retardos de cada semana solo quedan como aviso; a partir del 3° se cobra por los minutos tarde, proporcional al sueldo del día.
+          Los primeros 2 retardos de cada semana solo quedan como aviso; a partir del 3° se cobra por los minutos tarde, proporcional al sueldo del día. Lo
+          que no se marque como &ldquo;Descontado&rdquo; se sigue sumando a la semana siguiente.
         </p>
         <div className="mt-3 overflow-hidden rounded-2xl border border-admin-border bg-admin-surface">
-          {latenessRows.length === 0 ? (
+          {latenessRows.length === 0 && totalPendingBefore === 0 ? (
             <p className="px-5 py-8 text-center text-admin-ink-soft">Sin retardos este mes.</p>
           ) : (
             <div className="overflow-x-auto">
@@ -144,22 +161,40 @@ export default async function SueldosPage({ searchParams }: { searchParams: Prom
                     <th className="px-5 py-3 text-right font-medium">Retardos</th>
                     <th className="px-5 py-3 text-right font-medium">Cobrables (desde el 3°)</th>
                     <th className="px-5 py-3 text-right font-medium">Descuento</th>
+                    <th className="px-5 py-3 font-medium"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {latenessRows.map((r) => (
-                    <tr key={`${r.employeeId}-${r.week.week}`} className="border-b border-admin-border last:border-0">
+                    <tr key={`${r.employeeId}-${r.week.weekStart}`} className="border-b border-admin-border last:border-0">
                       <td className="px-5 py-3 font-semibold text-admin-ink">{r.employeeName}</td>
                       <td className="px-5 py-3 text-admin-ink-soft">
-                        {fmtDateShort(r.week.startDate)}–{fmtDateShort(r.week.endDate)}
+                        {fmtDateShort(r.week.weekStart)}–{fmtDateShort(r.week.weekEnd)}
                       </td>
-                      <td className="px-5 py-3 text-right text-admin-ink-soft">{r.charge.lateCount}</td>
-                      <td className="px-5 py-3 text-right text-admin-ink-soft">{r.charge.chargeableCount}</td>
+                      <td className="px-5 py-3 text-right text-admin-ink-soft">{r.week.lateCount}</td>
+                      <td className="px-5 py-3 text-right text-admin-ink-soft">{r.week.chargeableCount}</td>
                       <td className="px-5 py-3 text-right font-data tabular-nums font-semibold text-admin-bad-text">
-                        {r.charge.totalCharge > 0 ? `-${fmtMoney(r.charge.totalCharge)}` : fmtMoney(0)}
+                        {r.week.charge > 0 ? `-${fmtMoney(r.week.charge)}` : fmtMoney(0)}
+                      </td>
+                      <td className="px-5 py-3">
+                        <LatenessDiscountCheckbox employeeId={r.employeeId} employeeName={r.employeeName} weekStart={r.week.weekStart} initialDiscounted={r.week.discounted} />
                       </td>
                     </tr>
                   ))}
+                  {activeEmployees.map((e) => {
+                    const pending = pendingBeforeByEmployee.get(e.id) ?? 0;
+                    if (pending <= 0) return null;
+                    return (
+                      <tr key={`${e.id}-pendiente-anterior`} className="border-b border-admin-border bg-admin-bg last:border-0">
+                        <td className="px-5 py-3 font-semibold text-admin-ink">{e.full_name}</td>
+                        <td className="px-5 py-3 text-admin-ink-soft" colSpan={3}>
+                          Pendiente de meses anteriores (revisa el mes donde salió para marcarlo)
+                        </td>
+                        <td className="px-5 py-3 text-right font-data tabular-nums font-semibold text-admin-bad-text">-{fmtMoney(pending)}</td>
+                        <td className="px-5 py-3"></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

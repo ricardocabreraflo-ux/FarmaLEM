@@ -184,6 +184,69 @@ export async function isLastWorkdayOfWeek(employeeId: string, date: string): Pro
   return new Date(`${date}T12:00:00`).getDay() === 5; // viernes, de reserva si no hay calendario esa semana
 }
 
+/** Lunes de la primera semana en que se empezó a calcular el descuento por retardos — no tiene caso arrastrar semanas de antes, nunca se cobraron. */
+const LATENESS_TRACKING_START = "2026-12-14";
+
+/** Qué semanas (de las que se le pasan) ya se marcaron como "ya se descontó" para ese empleado. */
+async function listDiscountedWeeks(employeeId: string, weekStarts: string[]): Promise<Set<string>> {
+  if (weekStarts.length === 0) return new Set();
+  const { data, error } = await supabaseAdmin().from("lateness_discounts").select("week_start").eq("employee_id", employeeId).in("week_start", weekStarts);
+  if (error) throw new Error(`No se pudieron leer los retardos descontados: ${error.message}`);
+  return new Set((data as { week_start: string }[]).map((r) => r.week_start));
+}
+
+/**
+ * Marca (o quita) que ya se le descontó a ese empleado el retardo de esa
+ * semana. Si una semana se queda sin marcar, su monto se sigue arrastrando
+ * (sumando) a las semanas siguientes hasta que se marque — para cuando una
+ * semana se pagó completa por error y no se quiere perder ese descuento.
+ */
+export async function setLatenessDiscounted(employeeId: string, weekStart: string, discounted: boolean, actorId: string): Promise<void> {
+  if (discounted) {
+    const { error } = await supabaseAdmin()
+      .from("lateness_discounts")
+      .upsert({ employee_id: employeeId, week_start: weekStart, discounted: true, discounted_by: actorId, discounted_at: new Date().toISOString() }, { onConflict: "employee_id,week_start" });
+    if (error) throw new Error(`No se pudo marcar como descontado: ${error.message}`);
+  } else {
+    const { error } = await supabaseAdmin().from("lateness_discounts").delete().eq("employee_id", employeeId).eq("week_start", weekStart);
+    if (error) throw new Error(`No se pudo quitar la marca de descontado: ${error.message}`);
+  }
+}
+
+export interface LatenessWeekRow {
+  weekStart: string;
+  weekEnd: string;
+  lateCount: number;
+  chargeableCount: number;
+  charge: number;
+  discounted: boolean;
+}
+
+/**
+ * Todas las semanas de un empleado desde que se empezó a calcular esto
+ * (LATENESS_TRACKING_START) hasta la semana que contiene throughDate, con su
+ * cargo y si ya se marcó como descontada. Úsalo para saber el saldo
+ * pendiente real: la suma de las que NO están marcadas, sin importar de qué
+ * semana o mes vengan — eso es lo que se sigue arrastrando.
+ */
+export async function latenessWeeksThrough(employeeId: string, throughDate: string): Promise<LatenessWeekRow[]> {
+  const lastMonday = mondayOf(throughDate);
+  const mondays: string[] = [];
+  for (let m = LATENESS_TRACKING_START; m <= lastMonday; m = addDays(m, 7)) mondays.push(m);
+  if (mondays.length === 0) return [];
+
+  const [charges, discounted] = await Promise.all([Promise.all(mondays.map((m) => weeklyLatenessCharge(employeeId, m))), listDiscountedWeeks(employeeId, mondays)]);
+
+  return mondays.map((weekStart, i) => ({
+    weekStart,
+    weekEnd: addDays(weekStart, 6),
+    lateCount: charges[i].lateCount,
+    chargeableCount: charges[i].chargeableCount,
+    charge: charges[i].totalCharge,
+    discounted: discounted.has(weekStart),
+  }));
+}
+
 function dayRange(date: string) {
   return { start: `${date}T00:00:00.000-06:00`, end: `${date}T23:59:59.999-06:00` };
 }

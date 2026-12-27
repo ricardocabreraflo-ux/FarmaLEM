@@ -49,6 +49,7 @@ export const NAV_STRUCTURE: NavEntryDef[] = [
   group("personal", "Personal", "IconEmpleados", [
     leaf("/admin/asistencia", "Asistencia", "IconAsistencia", true),
     leaf("/admin/asistencia/calendario", "Calendario de turnos", "IconCalendario", true),
+    leaf("/admin/dias-festivos", "Días festivos", "IconCalendario", true),
     leaf("/admin/reloj", "Reloj checador", "IconReloj"),
     leaf("/admin/anaqueles", "Distribución de anaqueles", "IconInventario"),
     leaf("/admin/actividades", "Calendario de actividades", "IconCalendario"),

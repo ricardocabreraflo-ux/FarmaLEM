@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import type { Profile } from "@/lib/profiles";
 
 export type AttendanceStatus = "Asistió" | "Cubrió turno" | "Falta" | "Descanso" | "Cerrado" | "Día festivo";
 const PAID_STATUSES: AttendanceStatus[] = ["Asistió", "Cubrió turno"];
@@ -100,6 +101,51 @@ export async function reassignAttendance(id: string, employeeId: string, rate: n
     .update({ employee_id: employeeId, rate, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(`No se pudo cambiar quién cubrió el turno: ${error.message}`);
+}
+
+/** Fechas de ese mes que ya tienen a algún empleado activo marcado como "Día festivo" — para pintar el calendario. */
+export async function listHolidaysForMonth(month: string): Promise<Set<string>> {
+  const { start, end } = monthRange(month);
+  const { data, error } = await supabaseAdmin()
+    .from("attendance")
+    .select("work_date")
+    .eq("status", "Día festivo")
+    .gte("work_date", start)
+    .lt("work_date", end);
+  if (error) throw new Error(`No se pudieron leer los días festivos: ${error.message}`);
+  return new Set((data as { work_date: string }[]).map((r) => r.work_date));
+}
+
+/**
+ * Marca (o quita) un día como festivo para TODOS los empleados activos de
+ * un jalón, en vez de capturarlo uno por uno en Asistencia. Al marcarlo
+ * sobrescribe lo que hubiera ese día para cada empleado (igual que capturar
+ * asistencia a mano); al quitarlo, solo borra los registros que quedaron en
+ * "Día festivo" (si alguien ya tenía otra cosa capturada ese día, no se toca).
+ */
+export async function setHoliday(date: string, holiday: boolean, employees: Profile[], actorId: string): Promise<void> {
+  const active = employees.filter((e) => e.role === "employee" && e.active);
+  if (holiday) {
+    const { error } = await supabaseAdmin()
+      .from("attendance")
+      .upsert(
+        active.map((e) => ({
+          work_date: date,
+          employee_id: e.id,
+          shift: e.shift,
+          status: "Día festivo" as AttendanceStatus,
+          rate: e.daily_rate,
+          note: "Día festivo (calendario)",
+          created_by: actorId,
+          updated_at: new Date().toISOString(),
+        })),
+        { onConflict: "work_date,employee_id,shift" }
+      );
+    if (error) throw new Error(`No se pudo marcar el día festivo: ${error.message}`);
+  } else {
+    const { error } = await supabaseAdmin().from("attendance").delete().eq("work_date", date).eq("status", "Día festivo");
+    if (error) throw new Error(`No se pudo quitar el día festivo: ${error.message}`);
+  }
 }
 
 export interface GenerateAttendanceResult {
