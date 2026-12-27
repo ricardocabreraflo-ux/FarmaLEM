@@ -4,7 +4,7 @@ import { mexicoCityToday, mondayOf, addDays } from "@/lib/dates";
 import { listBonusTiers, computeWeekFromRecords, tierProgress } from "@/lib/bonuses";
 import { sendPushToEmployee, sendPushToEmployees } from "@/lib/push";
 import { sendDueOperationalTaskPushes } from "@/lib/operational-tasks";
-import { lastEventToday, isLastWorkdayOfWeek, weeklyLatenessCharge } from "@/lib/time-clock";
+import { lastEventToday, isLastWorkdayOfWeek, weeklyLatenessCharge, paydayBreakdown } from "@/lib/time-clock";
 import { listShiftScheduleForDate } from "@/lib/shift-schedule";
 
 /**
@@ -154,6 +154,73 @@ export async function notifyRetardosAntesDeSalida(): Promise<void> {
         await sendPushToEmployee(emp.id, { title: "💸 Antes de marcar tu salida", body, url: "/admin/reloj" });
       } catch (err) {
         console.error("[cron] retardos_antes_salida:", emp.id, err instanceof Error ? err.message : err);
+      }
+    })
+  );
+}
+
+/**
+ * A qué turno le toca el aviso del desglose de pago ahora mismo — 2 horas
+ * antes de que termine su jornada (1 hora más temprano que el aviso de solo
+ * retardos de arriba, para darles tiempo de verlo con calma). Mismo criterio
+ * de márgen de 5 min.
+ */
+function paydayShiftForNow(): "Matutino" | "Vespertino" | "weekend" | null {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+  const weekday = new Date(`${mexicoCityToday()}T12:00:00`).getDay(); // 0 domingo ... 6 sábado
+  const near = (h: number, m: number) => hour === h && Math.abs(minute - m) < 5;
+
+  if (weekday >= 1 && weekday <= 5) {
+    if (near(13, 0)) return "Matutino"; // termina 3:00pm
+    if (near(20, 0)) return "Vespertino"; // termina 10:00pm
+  } else if (weekday === 6 && near(19, 30)) {
+    return "weekend"; // sábado, termina 9:30pm
+  } else if (weekday === 0 && near(19, 0)) {
+    return "weekend"; // domingo, termina 9:00pm
+  }
+  return null;
+}
+
+/**
+ * Corre 4 veces al día (ver migración de cron jobs), 2 horas antes de que
+ * termine la jornada entre semana y fin de semana. A quien le toque ese
+ * turno hoy, ya haya marcado su Entrada y todavía no su Salida, y hoy sea su
+ * último día de trabajo de la semana (su día de pago), le manda el desglose
+ * completo: sueldo semanal, descuento por retardo y total a pagar.
+ */
+export async function notifyPaydayBreakdown(): Promise<void> {
+  const bucket = paydayShiftForNow();
+  if (!bucket) return;
+  const today = mexicoCityToday();
+
+  const allEmployees = (await listProfiles()).filter((e) => e.role === "employee" && e.active);
+  let candidates = allEmployees;
+  if (bucket === "weekend") {
+    const scheduled = await listShiftScheduleForDate(today);
+    const empIds = new Set(scheduled.filter((s) => s.employee_id).map((s) => s.employee_id as string));
+    candidates = allEmployees.filter((e) => empIds.has(e.id));
+  } else {
+    candidates = allEmployees.filter((e) => e.shift === bucket);
+  }
+  if (candidates.length === 0) return;
+
+  await Promise.all(
+    candidates.map(async (emp) => {
+      try {
+        const last = await lastEventToday(emp.id);
+        if (!last || last.event_type !== "Entrada") return; // no marcó Entrada hoy, o ya marcó su Salida
+        if (!(await isLastWorkdayOfWeek(emp.id, today))) return;
+
+        const { salary, latenessCharge, total } = await paydayBreakdown(emp.id, mondayOf(today));
+        const body =
+          latenessCharge > 0
+            ? `Sueldo semanal: ${fmtMoney(salary)}. Descuento por retardo: -${fmtMoney(latenessCharge)}. Total a pagar: ${fmtMoney(total)}.`
+            : `Sueldo semanal: ${fmtMoney(salary)}. Sin descuentos. Total a pagar: ${fmtMoney(total)}.`;
+        await sendPushToEmployee(emp.id, { title: "🧾 Hoy es tu día de pago", body, url: "/admin/reloj" });
+      } catch (err) {
+        console.error("[cron] payday_breakdown:", emp.id, err instanceof Error ? err.message : err);
       }
     })
   );

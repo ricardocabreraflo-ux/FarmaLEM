@@ -142,7 +142,7 @@ export default async function SueldosPage({ searchParams }: { searchParams: Prom
         <PayrollList rows={rows} month={month} />
       </div>
 
-      <section className="mt-8">
+      <section id="retardos" className="mt-8 scroll-mt-4">
         <h2 className="font-display text-lg text-admin-ink">Retardos</h2>
         <p className="mt-1 text-[0.86rem] text-admin-ink-soft">
           Los primeros 2 retardos de cada semana solo quedan como aviso; a partir del 3° se cobra por los minutos tarde, proporcional al sueldo del día. Lo

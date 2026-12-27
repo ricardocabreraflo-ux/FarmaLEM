@@ -5,6 +5,7 @@ import { punchForSession } from "@/app/admin/reloj/actions";
 import { LatenessNotice } from "@/components/admin/LatenessNotice";
 import { EarlyExitNotice } from "@/components/admin/EarlyExitNotice";
 import { SalidaLatenessPopup } from "@/components/admin/SalidaLatenessPopup";
+import { PaydayBreakdownPopup } from "@/components/admin/PaydayBreakdownPopup";
 
 type EventInfo = {
   type: "Entrada" | "Salida";
@@ -17,6 +18,7 @@ type EventInfo = {
 } | null;
 
 type SalidaAnnouncement = { lateCount: number; chargeableCount: number; totalCharge: number } | null;
+type PaydayAnnouncement = { salary: number; latenessCharge: number; total: number } | null;
 
 function fmtTime(iso: string) {
   return new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
@@ -35,10 +37,12 @@ export function PunchPanel({
   employeeName,
   initialLastEvent,
   salidaAnnouncement,
+  paydayAnnouncement,
 }: {
   employeeName: string;
   initialLastEvent: EventInfo;
   salidaAnnouncement?: SalidaAnnouncement;
+  paydayAnnouncement?: PaydayAnnouncement;
 }) {
   const [lastEvent, setLastEvent] = useState<EventInfo>(initialLastEvent);
   const [error, setError] = useState<string | null>(null);
@@ -84,13 +88,19 @@ export function PunchPanel({
         <p className="mt-1 text-[0.9rem] text-admin-ink-soft">Aún no marcas tu entrada hoy.</p>
       )}
 
+      {nextType === "Salida" && paydayAnnouncement && (
+        <PaydayBreakdownPopup salary={paydayAnnouncement.salary} latenessCharge={paydayAnnouncement.latenessCharge} total={paydayAnnouncement.total} />
+      )}
+
       {nextType === "Salida" && salidaAnnouncement && (
         <>
-          <SalidaLatenessPopup
-            lateCount={salidaAnnouncement.lateCount}
-            chargeableCount={salidaAnnouncement.chargeableCount}
-            totalCharge={salidaAnnouncement.totalCharge}
-          />
+          {!paydayAnnouncement && (
+            <SalidaLatenessPopup
+              lateCount={salidaAnnouncement.lateCount}
+              chargeableCount={salidaAnnouncement.chargeableCount}
+              totalCharge={salidaAnnouncement.totalCharge}
+            />
+          )}
           <div
             className={`mt-3 rounded-xl border px-3 py-2.5 text-[0.84rem] font-semibold ${
               salidaAnnouncement.chargeableCount > 0 ? "border-admin-bad-text/30 bg-admin-bad-bg text-admin-bad-text" : "border-admin-border bg-admin-primary-soft text-admin-ink"

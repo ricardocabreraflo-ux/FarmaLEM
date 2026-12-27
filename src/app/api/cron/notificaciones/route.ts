@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { notifyToldoAbrir, notifyOperationalTasksDue, notifyBonoSemanal, notifyCaducidadMensual, notifyRetardosAntesDeSalida } from "@/lib/cron-notifications";
+import {
+  notifyToldoAbrir,
+  notifyOperationalTasksDue,
+  notifyBonoSemanal,
+  notifyCaducidadMensual,
+  notifyRetardosAntesDeSalida,
+  notifyPaydayBreakdown,
+} from "@/lib/cron-notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +24,7 @@ const HANDLERS: Record<string, () => Promise<void>> = {
   bono_semanal: notifyBonoSemanal,
   caducidad_mensual: notifyCaducidadMensual,
   retardos_antes_salida: notifyRetardosAntesDeSalida,
+  payday_breakdown: notifyPaydayBreakdown,
 };
 
 export async function POST(req: NextRequest): Promise<NextResponse> {

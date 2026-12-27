@@ -44,6 +44,12 @@ const WEEKEND_SALIDA_TARGET: Record<number, { hour: number; minute: number }> = 
   0: { hour: 21, minute: 0 }, // domingo 9:00pm
 };
 
+/** Hora en que termina la jornada entre semana de cada turno — para avisar del pago antes de que termine. */
+const SHIFT_END: Record<string, { hour: number; minute: number }> = {
+  Matutino: { hour: 15, minute: 0 },
+  Vespertino: { hour: 22, minute: 0 },
+};
+
 /** Colchón de 10 min después de la hora de apertura (minutos 1-10 no cuentan); el retardo arranca en el minuto 11. */
 const LATE_GRACE_MINUTES = 10;
 
@@ -245,6 +251,42 @@ export async function latenessWeeksThrough(employeeId: string, throughDate: stri
     charge: charges[i].totalCharge,
     discounted: discounted.has(weekStart),
   }));
+}
+
+/** Minutos que faltan para que termine la jornada de ese turno ese día (negativo si ya terminó). null si ese turno/día no tiene hora de fin definida. */
+function minutesUntilShiftEnd(shift: string, date: string): number | null {
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  const end = weekday === 0 || weekday === 6 ? WEEKEND_SALIDA_TARGET[weekday] : SHIFT_END[shift];
+  if (!end) return null;
+  const now = mexicoCityTimeOfDay(new Date().toISOString());
+  return end.hour * 60 + end.minute - (now.hour * 60 + now.minute);
+}
+
+/** Si ya estamos dentro de las `hoursBefore` horas previas a que termine la jornada de ese turno ese día (y todavía no termina). */
+export function isWithinPaydayWindow(shift: string, date: string, hoursBefore = 2): boolean {
+  const mins = minutesUntilShiftEnd(shift, date);
+  return mins !== null && mins > 0 && mins <= hoursBefore * 60;
+}
+
+export interface PaydayBreakdown {
+  salary: number;
+  latenessCharge: number;
+  total: number;
+}
+
+/**
+ * Desglose de pago de la semana (lunes de esa semana a la fecha): lo que
+ * lleva ganado por turnos pagados, menos lo que se le va a descontar por
+ * retardos — incluyendo lo que se haya arrastrado de semanas anteriores sin
+ * marcar como descontado (igual que en Sueldos y salarios).
+ */
+export async function paydayBreakdown(employeeId: string, weekMonday: string): Promise<PaydayBreakdown> {
+  const sunday = addDays(weekMonday, 6);
+  const rows = await listAttendanceForRange(weekMonday, sunday);
+  const salary = rows.filter((r) => r.employee_id === employeeId && (r.status === "Asistió" || r.status === "Cubrió turno")).reduce((sum, r) => sum + r.rate, 0);
+  const weeks = await latenessWeeksThrough(employeeId, sunday);
+  const latenessCharge = weeks.filter((w) => !w.discounted).reduce((sum, w) => sum + w.charge, 0);
+  return { salary, latenessCharge, total: salary - latenessCharge };
 }
 
 function dayRange(date: string) {

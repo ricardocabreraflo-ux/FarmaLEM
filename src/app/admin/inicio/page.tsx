@@ -618,6 +618,9 @@ async function AdminInicio({ uid, role }: { uid: string; role: "admin" | "employ
           <Link href="/admin/sueldos" className="rounded-xl border border-admin-border p-3 text-center text-[0.85rem] font-semibold text-admin-ink hover:border-admin-primary">
             Sueldos y salarios
           </Link>
+          <Link href="/admin/sueldos#retardos" className="rounded-xl border border-admin-border p-3 text-center text-[0.85rem] font-semibold text-admin-ink hover:border-admin-primary">
+            Descuentos por retardos
+          </Link>
           <Link
             href="/admin/sueldos/comprobante-semanal"
             className="rounded-xl border border-admin-border p-3 text-center text-[0.85rem] font-semibold text-admin-ink hover:border-admin-primary"

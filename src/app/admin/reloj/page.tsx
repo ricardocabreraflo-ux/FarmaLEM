@@ -2,7 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireSession } from "@/lib/admin-auth";
 import { getProfileById } from "@/lib/profiles";
-import { lastEventToday, mexicoCityToday, listEventsForEmployeeRange, pairPunchesByDay, countLateEntriesThisWeek, isLastWorkdayOfWeek, weeklyLatenessCharge } from "@/lib/time-clock";
+import {
+  lastEventToday,
+  mexicoCityToday,
+  listEventsForEmployeeRange,
+  pairPunchesByDay,
+  countLateEntriesThisWeek,
+  isLastWorkdayOfWeek,
+  weeklyLatenessCharge,
+  isWithinPaydayWindow,
+  paydayBreakdown,
+} from "@/lib/time-clock";
 import { monthEnd, mondayOf } from "@/lib/dates";
 import { logoutToTurno } from "@/app/admin/turno/actions";
 import { PunchPanel } from "@/components/admin/PunchPanel";
@@ -68,8 +78,14 @@ export default async function RelojPage() {
   // trabajo de la semana, se anuncia antes de que la marque cuánto se le va
   // a descontar por sus retardos (si acaso) — ver isLastWorkdayOfWeek.
   const nextIsSalida = !!last && last.event_type === "Entrada";
-  const salidaLateness =
-    nextIsSalida && (await isLastWorkdayOfWeek(session.uid, today)) ? await weeklyLatenessCharge(session.uid, mondayOf(today)) : null;
+  const isPayday = nextIsSalida && (await isLastWorkdayOfWeek(session.uid, today));
+  const salidaLateness = isPayday ? await weeklyLatenessCharge(session.uid, mondayOf(today)) : null;
+
+  // Dos horas antes de que termine su jornada, en su día de pago, se le
+  // adelanta el desglose completo (sueldo semanal, descuento por retardo y
+  // total a pagar) en vez del aviso de solo retardos — es más información,
+  // así que cuando aplica reemplaza al popup de arriba para no encimar dos.
+  const payday = isPayday && profile?.shift && isWithinPaydayWindow(profile.shift, today) ? await paydayBreakdown(session.uid, mondayOf(today)) : null;
 
   return (
     <AdminShell activeHref="/admin/reloj" userName={profile?.full_name ?? "Sin nombre"} userRole={session.role}>
@@ -102,6 +118,7 @@ export default async function RelojPage() {
           salidaAnnouncement={
             salidaLateness ? { lateCount: salidaLateness.lateCount, chargeableCount: salidaLateness.chargeableCount, totalCharge: salidaLateness.totalCharge } : null
           }
+          paydayAnnouncement={payday}
         />
 
         <Link
