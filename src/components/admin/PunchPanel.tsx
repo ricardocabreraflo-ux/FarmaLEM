@@ -21,6 +21,8 @@ type EventInfo = {
 type SalidaAnnouncement = { lateCount: number; chargeableCount: number; totalCharge: number } | null;
 type PaydayAnnouncement = { salary: number; latenessCharge: number; total: number } | null;
 
+const PIN_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "borrar", "0", "enviar"];
+
 function fmtTime(iso: string) {
   return new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
 }
@@ -30,9 +32,10 @@ function fmtMoney(n: number) {
 }
 
 /**
- * Marca la Entrada/Salida de quien ya inició sesión, sin volver a pedir PIN
- * (ese PIN ya se usó para entrar desde /admin/turno). Muestra siempre la
- * última marca del día para que no se vuelva a marcar por duda o confusión.
+ * Marca la Entrada/Salida de quien ya inició sesión. Pide el PIN corto antes
+ * de registrar — así, si el equipo se quedó con la sesión de otro turno
+ * abierta, un clic por error no le marca la entrada a quien no es. Muestra
+ * siempre la última marca del día para que no se vuelva a marcar por duda.
  */
 export function PunchPanel({
   employeeName,
@@ -48,14 +51,36 @@ export function PunchPanel({
   const [lastEvent, setLastEvent] = useState<EventInfo>(initialLastEvent);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [askingPin, setAskingPin] = useState(false);
+  const [pin, setPin] = useState("");
 
   const nextType: "Entrada" | "Salida" = !lastEvent || lastEvent.type === "Salida" ? "Entrada" : "Salida";
 
-  function punch() {
+  function startPunch() {
+    setError(null);
+    setPin("");
+    setAskingPin(true);
+  }
+
+  function cancelPunch() {
+    setAskingPin(false);
+    setPin("");
+    setError(null);
+  }
+
+  function pressKey(key: string) {
+    if (pending) return;
+    if (key === "borrar") return setPin((p) => p.slice(0, -1));
+    if (key === "enviar") return submitPin(pin);
+    if (pin.length < 6) setPin((p) => p + key);
+  }
+
+  function submitPin(value: string) {
+    if (!value) return;
     setError(null);
     startTransition(async () => {
       const location = await getClientLocation();
-      const res = await punchForSession(location);
+      const res = await punchForSession(location, value);
       if (res.ok && res.type && res.time) {
         setLastEvent({
           type: res.type,
@@ -66,8 +91,11 @@ export function PunchPanel({
           isEarlyExit: res.isEarlyExit,
           earlyExitMinutes: res.earlyExitMinutes,
         });
+        setAskingPin(false);
+        setPin("");
       } else {
         setError(res.error ?? "No se pudo registrar.");
+        setPin("");
       }
     });
   }
@@ -119,14 +147,44 @@ export function PunchPanel({
 
       {error && <p className="mt-2 text-[0.85rem] font-semibold text-admin-bad-text">{error}</p>}
 
-      <button
-        type="button"
-        disabled={pending}
-        onClick={punch}
-        className="mt-4 w-full rounded-2xl bg-admin-primary px-6 py-4 text-[1.05rem] font-bold text-white transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-60"
-      >
-        {pending ? "Registrando…" : `Marcar mi ${nextType}`}
-      </button>
+      {askingPin ? (
+        <div className="mt-4">
+          <p className="text-[0.84rem] text-admin-ink-soft">Captura tu PIN para confirmar tu {nextType.toLowerCase()}.</p>
+          <div className="mt-2 flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-admin-border bg-admin-input-bg text-2xl tracking-[0.6em] text-admin-ink">
+            {"•".repeat(pin.length) || <span className="text-admin-ink-soft">&nbsp;</span>}
+          </div>
+          <div className="mt-3 grid w-full grid-cols-3 gap-3">
+            {PIN_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                disabled={pending}
+                onClick={() => pressKey(key)}
+                className={`flex h-14 items-center justify-center rounded-2xl text-xl font-bold transition-transform duration-150 ease-out active:scale-95 disabled:opacity-60 ${
+                  key === "enviar"
+                    ? "bg-admin-primary text-white"
+                    : key === "borrar"
+                      ? "border border-admin-border text-admin-ink-soft"
+                      : "border border-admin-border bg-admin-surface text-admin-ink"
+                }`}
+              >
+                {key === "borrar" ? "⌫" : key === "enviar" ? "OK" : key}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={cancelPunch} disabled={pending} className="mt-3 text-[0.82rem] font-semibold text-admin-ink-soft hover:underline disabled:opacity-60">
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={startPunch}
+          className="mt-4 w-full rounded-2xl bg-admin-primary px-6 py-4 text-[1.05rem] font-bold text-white transition-transform duration-150 ease-out active:scale-[0.97]"
+        >
+          Marcar mi {nextType}
+        </button>
+      )}
     </div>
   );
 }

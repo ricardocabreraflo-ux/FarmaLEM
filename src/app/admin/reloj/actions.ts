@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/admin-auth";
 import { getProfileById } from "@/lib/profiles";
 import { registerPunch } from "@/lib/time-clock";
 import type { ClientLocation } from "@/lib/geo";
+import { verifyPassword } from "@/lib/password";
 import { logAction } from "@/lib/history";
 import { confirmOperationalTask, type ConfirmTaskResult } from "@/lib/operational-tasks";
 import { confirmActivity, isActivityKey } from "@/lib/activity-reminders";
@@ -22,11 +23,18 @@ export interface PunchResult {
   earlyExitMinutes?: number | null;
 }
 
-/** Marca la Entrada/Salida de quien ya inició sesión (turno de confianza): sin volver a pedir PIN. */
-export async function punchForSession(gpsLocation?: ClientLocation | null): Promise<PunchResult> {
+/**
+ * Marca la Entrada/Salida de quien ya inició sesión. Pide el PIN corto antes
+ * de registrar — si el equipo se quedó con la sesión de otro turno abierta,
+ * un clic por error no le marca la entrada a quien no es.
+ */
+export async function punchForSession(gpsLocation: ClientLocation | null | undefined, pin: string): Promise<PunchResult> {
   const session = await requireSession();
   const employee = await getProfileById(session.uid);
   if (!employee) return { ok: false, error: "No se encontró tu usuario." };
+  if (!pin || !employee.clock_pin_hash || !verifyPassword(pin, employee.clock_pin_hash)) {
+    return { ok: false, error: "PIN incorrecto." };
+  }
 
   try {
     const { type, occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes } = await registerPunch(employee, session.uid, gpsLocation);
