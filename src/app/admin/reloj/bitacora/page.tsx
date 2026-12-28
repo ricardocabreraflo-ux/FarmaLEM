@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { getProfileById, listProfiles } from "@/lib/profiles";
 import { listEventsForDate, mexicoCityToday } from "@/lib/time-clock";
+import { mapsLink } from "@/lib/geo";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DayPicker } from "@/components/admin/DayPicker";
 
@@ -29,6 +30,9 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
       <Link href="/admin/reloj/semana" className="mt-2 inline-block text-[0.85rem] font-semibold text-admin-primary hover:underline">
         Ver reporte semanal de entradas (para pagar la semana) &rarr;
       </Link>
+      <Link href="/admin/reloj/sesiones" className="mt-1 block text-[0.85rem] font-semibold text-admin-primary hover:underline">
+        Ver historial de inicios de sesión (hora, ubicación y equipo) &rarr;
+      </Link>
 
       <DayPicker date={date} basePath="/admin/reloj/bitacora" />
 
@@ -44,6 +48,7 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
                   <th className="px-5 py-3 font-medium">Empleado</th>
                   <th className="px-5 py-3 font-medium">Movimiento</th>
                   <th className="px-5 py-3 font-medium">Puntualidad</th>
+                  <th className="px-5 py-3 font-medium">Ubicación</th>
                 </tr>
               </thead>
               <tbody>
@@ -79,6 +84,20 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
                         </span>
                       ) : (
                         <span className="text-admin-ink-soft">A tiempo</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3">
+                      {e.latitude != null && e.longitude != null ? (
+                        <a href={mapsLink(e.latitude, e.longitude)} target="_blank" rel="noreferrer" className="font-semibold text-admin-primary hover:underline">
+                          {e.location_source === "gps" ? "Ver ubicación exacta" : "Ver ciudad aproximada"}
+                        </a>
+                      ) : e.ip_city ? (
+                        <span className="text-admin-ink-soft">
+                          {e.ip_city}
+                          {e.ip_region ? `, ${e.ip_region}` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-admin-ink-soft">—</span>
                       )}
                     </td>
                   </tr>

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { punchForSession } from "@/app/admin/reloj/actions";
+import { getClientLocation } from "@/lib/client-geo";
 import { LatenessNotice } from "@/components/admin/LatenessNotice";
 import { EarlyExitNotice } from "@/components/admin/EarlyExitNotice";
 import { SalidaLatenessPopup } from "@/components/admin/SalidaLatenessPopup";
@@ -53,7 +54,8 @@ export function PunchPanel({
   function punch() {
     setError(null);
     startTransition(async () => {
-      const res = await punchForSession();
+      const location = await getClientLocation();
+      const res = await punchForSession(location);
       if (res.ok && res.type && res.time) {
         setLastEvent({
           type: res.type,

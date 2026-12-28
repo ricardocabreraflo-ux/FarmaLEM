@@ -5,6 +5,7 @@ import { trustCookieName, verifyTrustToken } from "@/lib/admin-auth";
 import { getActiveEmployeeByShift } from "@/lib/profiles";
 import { verifyPassword } from "@/lib/password";
 import { registerPunch } from "@/lib/time-clock";
+import type { ClientLocation } from "@/lib/geo";
 import { logAction } from "@/lib/history";
 
 export interface MarcarResult {
@@ -26,7 +27,7 @@ export interface MarcarResult {
  * abierta capturando el corte. Solo pide el mismo PIN corto del reloj
  * checador, en una computadora ya reconocida para ese turno.
  */
-export async function marcarPunch(shift: string, pin: string): Promise<MarcarResult> {
+export async function marcarPunch(shift: string, pin: string, gpsLocation?: ClientLocation | null): Promise<MarcarResult> {
   const store = await cookies();
   const employee = await getActiveEmployeeByShift(shift);
   if (!employee) return { ok: false, error: "No hay nadie asignado a ese turno todavía." };
@@ -40,7 +41,7 @@ export async function marcarPunch(shift: string, pin: string): Promise<MarcarRes
   }
 
   try {
-    const { type, occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes } = await registerPunch(employee, employee.id);
+    const { type, occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes } = await registerPunch(employee, employee.id, gpsLocation);
     await logAction(employee.id, `Marcó ${type} (pantalla independiente)`, shift);
     return { ok: true, employeeName: employee.full_name, type, time: occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes };
   } catch (err) {

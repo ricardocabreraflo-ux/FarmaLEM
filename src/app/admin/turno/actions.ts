@@ -13,6 +13,8 @@ import {
 import { getActiveEmployeeByShift } from "@/lib/profiles";
 import { verifyPassword } from "@/lib/password";
 import { logAction } from "@/lib/history";
+import { recordLogin } from "@/lib/login-history";
+import type { ClientLocation } from "@/lib/geo";
 
 export interface TurnoFormState {
   error?: string;
@@ -30,7 +32,7 @@ async function setSessionCookie(employeeId: string, role: "admin" | "employee") 
 }
 
 /** Computadora ya reconocida para ese turno: solo pide el PIN corto (el mismo del reloj checador). */
-export async function loginWithPin(shift: string, pin: string): Promise<TurnoFormState> {
+export async function loginWithPin(shift: string, pin: string, gpsLocation?: ClientLocation | null): Promise<TurnoFormState> {
   const store = await cookies();
   const employee = await getActiveEmployeeByShift(shift);
   if (!employee) return { error: "No hay nadie asignado a ese turno todavía." };
@@ -45,11 +47,12 @@ export async function loginWithPin(shift: string, pin: string): Promise<TurnoFor
 
   await setSessionCookie(employee.id, employee.role);
   await logAction(employee.id, "Inició sesión (PIN rápido)", shift);
+  await recordLogin(employee.id, "pin", gpsLocation);
   redirect("/admin/inicio");
 }
 
 /** Primera vez en esta computadora: pide usuario/contraseña y, si es correcto, marca la computadora como reconocida para ese turno. */
-export async function loginWithPassword(shift: string, password: string): Promise<TurnoFormState> {
+export async function loginWithPassword(shift: string, password: string, gpsLocation?: ClientLocation | null): Promise<TurnoFormState> {
   const employee = await getActiveEmployeeByShift(shift);
   if (!employee) return { error: "No hay nadie asignado a ese turno todavía." };
   if (!password || !verifyPassword(password, employee.password_hash)) return { error: "Contraseña incorrecta." };
@@ -65,6 +68,7 @@ export async function loginWithPassword(shift: string, password: string): Promis
 
   await setSessionCookie(employee.id, employee.role);
   await logAction(employee.id, "Inició sesión (usuario y contraseña)", shift);
+  await recordLogin(employee.id, "password", gpsLocation);
   redirect("/admin/inicio");
 }
 

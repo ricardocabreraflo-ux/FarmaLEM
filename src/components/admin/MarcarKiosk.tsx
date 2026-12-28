@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { marcarPunch } from "@/app/admin/turno/marcar/actions";
+import { getClientLocation } from "@/lib/client-geo";
 import { LatenessNotice } from "@/components/admin/LatenessNotice";
 import { EarlyExitNotice } from "@/components/admin/EarlyExitNotice";
 
@@ -54,7 +55,8 @@ export function MarcarKiosk({ shifts }: { shifts: MarcarShiftInfo[] }) {
     if (!active || !value) return;
     setError(null);
     startTransition(async () => {
-      const res = await marcarPunch(active.shift, value);
+      const location = await getClientLocation();
+      const res = await marcarPunch(active.shift, value, location);
       if (res.ok && res.type && res.time && res.employeeName) {
         setConfirmed({
           employeeName: res.employeeName,

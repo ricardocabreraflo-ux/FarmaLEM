@@ -3,6 +3,7 @@
 import { requireSession } from "@/lib/admin-auth";
 import { getProfileById } from "@/lib/profiles";
 import { registerPunch } from "@/lib/time-clock";
+import type { ClientLocation } from "@/lib/geo";
 import { logAction } from "@/lib/history";
 import { confirmOperationalTask, type ConfirmTaskResult } from "@/lib/operational-tasks";
 import { confirmActivity, isActivityKey } from "@/lib/activity-reminders";
@@ -22,13 +23,13 @@ export interface PunchResult {
 }
 
 /** Marca la Entrada/Salida de quien ya inició sesión (turno de confianza): sin volver a pedir PIN. */
-export async function punchForSession(): Promise<PunchResult> {
+export async function punchForSession(gpsLocation?: ClientLocation | null): Promise<PunchResult> {
   const session = await requireSession();
   const employee = await getProfileById(session.uid);
   if (!employee) return { ok: false, error: "No se encontró tu usuario." };
 
   try {
-    const { type, occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes } = await registerPunch(employee, session.uid);
+    const { type, occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes } = await registerPunch(employee, session.uid, gpsLocation);
     await logAction(session.uid, `Reloj checador · ${type}`, employee.full_name);
     return { ok: true, employeeName: employee.full_name, type, time: occurredAt, isLate, lateMinutes, weeklyLateCount, isEarlyExit, earlyExitMinutes };
   } catch (err) {

@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { upsertAttendance, listAttendanceForRange } from "@/lib/attendance";
 import { mexicoCityToday, mondayOf, addDays } from "@/lib/dates";
@@ -6,6 +7,7 @@ import type { Profile } from "@/lib/profiles";
 import { sendPunchWhatsAppNotification } from "@/lib/whatsapp";
 import { sendPushToAdmins, sendPushToEmployee } from "@/lib/push";
 import { buildEntradaDailyBrief, buildEntradaPromoPushes, buildSalidaStockoutSummary } from "@/lib/employee-notifications";
+import { resolveLocation, clientIpFromHeaders, type ClientLocation } from "@/lib/geo";
 
 export { mexicoCityToday };
 
@@ -20,6 +22,13 @@ export interface TimeClockEvent {
   late_minutes: number | null;
   is_early_exit: boolean | null;
   early_exit_minutes: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_accuracy_m?: number | null;
+  location_source?: "gps" | "ip" | null;
+  ip_address?: string | null;
+  ip_city?: string | null;
+  ip_region?: string | null;
 }
 
 /**
@@ -335,11 +344,14 @@ export interface RegisterPunchResult {
   earlyExitMinutes: number | null;
 }
 
-export async function registerPunch(employee: Profile, createdBy: string): Promise<RegisterPunchResult> {
+export async function registerPunch(employee: Profile, createdBy: string, gpsLocation?: ClientLocation | null): Promise<RegisterPunchResult> {
   const type = await nextEventType(employee.id);
   const occurredAt = new Date().toISOString();
   const lateness = type === "Entrada" ? computeLateness(employee.shift, occurredAt) : null;
   const earlyExit = type === "Salida" ? computeSalidaEarly(occurredAt) : null;
+
+  const h = await headers();
+  const location = await resolveLocation(gpsLocation, clientIpFromHeaders(h));
 
   const { error } = await supabaseAdmin().from("time_clock_events").insert({
     employee_id: employee.id,
@@ -349,6 +361,13 @@ export async function registerPunch(employee: Profile, createdBy: string): Promi
     late_minutes: lateness?.lateMinutes ?? null,
     is_early_exit: earlyExit?.isEarly ?? null,
     early_exit_minutes: earlyExit?.minutesEarly ?? null,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    location_accuracy_m: location.locationAccuracyM,
+    location_source: location.locationSource,
+    ip_address: location.ipAddress,
+    ip_city: location.ipCity,
+    ip_region: location.ipRegion,
   });
   if (error) throw new Error(`No se pudo registrar el movimiento: ${error.message}`);
 

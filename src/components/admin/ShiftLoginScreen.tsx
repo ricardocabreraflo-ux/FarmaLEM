@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Image from "next/image";
 import { loginWithPassword, loginWithPin } from "@/app/admin/turno/actions";
+import { getClientLocation } from "@/lib/client-geo";
 
 export interface ShiftInfo {
   shift: "Matutino" | "Vespertino";
@@ -31,7 +32,8 @@ export function ShiftLoginScreen({ shifts }: { shifts: ShiftInfo[] }) {
     if (!active || !password) return;
     setError(null);
     startTransition(async () => {
-      const result = await loginWithPassword(active.shift, password);
+      const location = await getClientLocation();
+      const result = await loginWithPassword(active.shift, password, location);
       if (result?.error) setError(result.error);
     });
   }
@@ -40,7 +42,8 @@ export function ShiftLoginScreen({ shifts }: { shifts: ShiftInfo[] }) {
     if (!active || !value) return;
     setError(null);
     startTransition(async () => {
-      const result = await loginWithPin(active.shift, value);
+      const location = await getClientLocation();
+      const result = await loginWithPin(active.shift, value, location);
       if (result?.error) {
         setError(result.error);
         setPin("");
