@@ -34,7 +34,7 @@ export default async function DiasFestivosPage({ searchParams }: { searchParams:
       <MonthPicker month={month} basePath="/admin/dias-festivos" />
 
       <div className="mt-5">
-        <HolidayCalendar month={month} initialHolidays={Array.from(holidays)} />
+        <HolidayCalendar key={month} month={month} initialHolidays={Array.from(holidays)} />
       </div>
 
       <HolidayYearList key={yearHolidays.join(",")} year={year} initialHolidays={yearHolidays} />
