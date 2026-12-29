@@ -70,6 +70,18 @@ interface UpsertAttendanceInput {
   createdBy: string;
 }
 
+/**
+ * Si ese día y turno ya tiene a alguien más registrado (p. ej. capturaste a
+ * mano el mismo turno dos veces, con empleados distintos), regresa quién lo
+ * tiene — para no duplicar el pago de un turno. Si es el mismo empleado, no
+ * cuenta como conflicto (solo está corrigiendo su propio registro).
+ */
+export async function findAttendanceConflict(workDate: string, shift: string, employeeId: string): Promise<AttendanceRow | null> {
+  const { data, error } = await supabaseAdmin().from("attendance").select().eq("work_date", workDate).eq("shift", shift).neq("employee_id", employeeId).maybeSingle();
+  if (error) throw new Error(`No se pudo verificar el turno: ${error.message}`);
+  return data as AttendanceRow | null;
+}
+
 export async function upsertAttendance(input: UpsertAttendanceInput): Promise<void> {
   const { error } = await supabaseAdmin()
     .from("attendance")

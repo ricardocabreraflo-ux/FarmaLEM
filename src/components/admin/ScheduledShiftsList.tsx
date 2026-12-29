@@ -26,6 +26,7 @@ export function ScheduledShiftsList({
 }) {
   const router = useRouter();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const employeeById = new Map(employees.map((e) => [e.id, e]));
   const covered = assignments.filter((a): a is ShiftAssignment & { employee_id: string } => a.employee_id !== null);
   const vacantCount = assignments.length - covered.length;
@@ -37,12 +38,14 @@ export function ScheduledShiftsList({
   async function confirm(assignment: ShiftAssignment & { employee_id: string }, status: AttendanceStatus) {
     const key = `${assignment.shift}-${status}`;
     setPendingKey(key);
+    setError(null);
     const employee = employeeById.get(assignment.employee_id);
     const paid = status === "Asistió" || status === "Cubrió turno";
     const rate = paid ? (employee?.daily_rate ?? 0) * (assignment.is_double_shift ? 2 : 1) : 0;
     try {
-      await confirmScheduledAttendance(workDate, assignment.employee_id, assignment.shift, status, rate);
-      router.refresh();
+      const result = await confirmScheduledAttendance(workDate, assignment.employee_id, assignment.shift, status, rate);
+      if (result.ok) router.refresh();
+      else setError(result.error ?? "No se pudo confirmar el turno.");
     } finally {
       setPendingKey(null);
     }
@@ -55,6 +58,7 @@ export function ScheduledShiftsList({
           {vacantCount === 1 ? "Hay un turno vacante" : `Hay ${vacantCount} turnos vacantes`} este día — asígnalo en el Calendario de turnos.
         </p>
       )}
+      {error && <p className="rounded-lg bg-admin-bad-bg px-4 py-3 text-[0.85rem] font-semibold text-admin-bad-text">{error}</p>}
       {covered.map((assignment) => {
         const employee = employeeById.get(assignment.employee_id);
         const confirmed = existing.find((a) => a.employee_id === assignment.employee_id && a.shift === assignment.shift);

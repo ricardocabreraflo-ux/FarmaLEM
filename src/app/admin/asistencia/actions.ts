@@ -7,6 +7,7 @@ import {
   upsertAttendance,
   deleteAttendance,
   reassignAttendance,
+  findAttendanceConflict,
   generateAttendanceFromCuts,
   planAttendanceFromCuts,
   getAttendanceCalendar,
@@ -15,6 +16,7 @@ import {
   type AttendancePlanCell,
   type AttendanceCalendarCell,
 } from "@/lib/attendance";
+import { getProfileById } from "@/lib/profiles";
 import { logAction } from "@/lib/history";
 
 export interface AttendanceFormState {
@@ -34,6 +36,13 @@ export async function upsertAttendanceForm(_prevState: AttendanceFormState | und
   if (!workDate || !employeeId || !shift || !status) return { error: "Completa fecha, empleado, turno y estado." };
 
   try {
+    const conflict = await findAttendanceConflict(workDate, shift, employeeId);
+    if (conflict) {
+      const other = await getProfileById(conflict.employee_id);
+      return {
+        error: `Ya hay un registro de ${shift} ese día para ${other?.full_name ?? "otra persona"} (${conflict.status}). Si cambió quién cubrió el turno, usa "Cambiar" en ese registro en vez de agregar uno nuevo.`,
+      };
+    }
     await upsertAttendance({ workDate, employeeId, shift, status, rate, note: note || null, createdBy: session.uid });
   } catch (err) {
     return { error: err instanceof Error ? err.message : "No se pudo guardar la asistencia." };
@@ -46,13 +55,35 @@ export async function upsertAttendanceForm(_prevState: AttendanceFormState | und
   redirect(`/admin/asistencia?mes=${workDate.slice(0, 7)}`);
 }
 
+export interface ConfirmScheduledAttendanceResult {
+  ok: boolean;
+  error?: string;
+}
+
 /** Confirma un turno ya asignado en el calendario, sin tener que volver a capturar empleado/turno a mano. */
-export async function confirmScheduledAttendance(workDate: string, employeeId: string, shift: string, status: AttendanceStatus, rate: number) {
+export async function confirmScheduledAttendance(
+  workDate: string,
+  employeeId: string,
+  shift: string,
+  status: AttendanceStatus,
+  rate: number,
+): Promise<ConfirmScheduledAttendanceResult> {
   const session = await requireAdminSession();
+
+  const conflict = await findAttendanceConflict(workDate, shift, employeeId);
+  if (conflict) {
+    const other = await getProfileById(conflict.employee_id);
+    return {
+      ok: false,
+      error: `Ya hay un registro de ${shift} ese día para ${other?.full_name ?? "otra persona"} (${conflict.status}). Quítalo o cámbialo desde Asistencia antes de confirmar este otro.`,
+    };
+  }
+
   await upsertAttendance({ workDate, employeeId, shift, status, rate, note: null, createdBy: session.uid });
   await logAction(session.uid, "Confirmó turno programado", `${workDate} · ${shift} · ${status}`);
   revalidatePath("/admin/asistencia");
   revalidatePath("/admin/asistencia/nuevo");
+  return { ok: true };
 }
 
 export async function deleteAttendanceAction(id: string) {
