@@ -22,6 +22,7 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
 
   const [profile, employees, events] = await Promise.all([getProfileById(session.uid), listProfiles(), listEventsForDate(date)]);
   const nameById = new Map(employees.map((e) => [e.id, e.full_name]));
+  const hasConfirmPin = !!profile?.confirm_pin_hash;
 
   return (
     <AdminShell activeHref="/admin/reloj" userName={profile?.full_name ?? "Sin nombre"} userRole={session.role}>
@@ -103,7 +104,7 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
                       )}
                     </td>
                     <td className="px-5 py-3">
-                      <EditPunchTimeButton eventId={e.id} occurredAt={e.occurred_at} />
+                      <EditPunchTimeButton eventId={e.id} occurredAt={e.occurred_at} hasConfirmPin={hasConfirmPin} />
                     </td>
                   </tr>
                 ))}

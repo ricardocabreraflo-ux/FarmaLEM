@@ -22,6 +22,7 @@ export interface Profile {
   reference_letter_path: string | null;
   sicad_exam_path: string | null;
   clock_pin_hash: string | null;
+  confirm_pin_hash: string | null;
   role_id: string | null;
   aguinaldo_days: number | null;
   prima_vacacional_pct: number | null;
@@ -177,6 +178,15 @@ export async function setClockPin(id: string, hash: string): Promise<void> {
   const { error } = await supabaseAdmin()
     .from("profiles")
     .update({ clock_pin_hash: hash, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/** NIP corto de confirmación para acciones sensibles de administración (aparte de la contraseña de /admin/login). */
+export async function setConfirmPin(id: string, hash: string): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("profiles")
+    .update({ confirm_pin_hash: hash, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(error.message);
 }
