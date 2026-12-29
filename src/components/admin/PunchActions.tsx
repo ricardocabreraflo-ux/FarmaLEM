@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { editPunchTimeAction, setConfirmPinAction } from "@/app/admin/reloj/bitacora/actions";
+import { deletePunchAction, editPunchTimeAction, setConfirmPinAction } from "@/app/admin/reloj/bitacora/actions";
 
 function toLocalInputValue(iso: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -18,9 +18,14 @@ function toLocalInputValue(iso: string): string {
 }
 
 const inputClass = "rounded-lg border border-admin-border bg-admin-input-bg px-2 py-1 text-[0.8rem] text-admin-ink";
+const linkClass = "text-[0.78rem] font-semibold text-admin-primary hover:underline disabled:opacity-60";
+const dangerLinkClass = "text-[0.78rem] font-semibold text-admin-bad-text hover:underline disabled:opacity-60";
+const cancelLinkClass = "text-[0.78rem] font-semibold text-admin-ink-soft hover:underline disabled:opacity-60";
 
-export function EditPunchTimeButton({ eventId, occurredAt, hasConfirmPin }: { eventId: string; occurredAt: string; hasConfirmPin: boolean }) {
-  const [editing, setEditing] = useState(false);
+type Mode = null | "edit" | "delete";
+
+export function PunchActions({ eventId, occurredAt, hasConfirmPin }: { eventId: string; occurredAt: string; hasConfirmPin: boolean }) {
+  const [mode, setMode] = useState<Mode>(null);
   const [pinReady, setPinReady] = useState(hasConfirmPin);
   const [value, setValue] = useState("");
   const [pin, setPin] = useState("");
@@ -29,17 +34,26 @@ export function EditPunchTimeButton({ eventId, occurredAt, hasConfirmPin }: { ev
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function startEdit() {
+  function reset() {
     setValue(toLocalInputValue(occurredAt));
     setPin("");
     setNewPin("");
     setNewPinConfirm("");
     setError(null);
-    setEditing(true);
+  }
+
+  function openEdit() {
+    reset();
+    setMode("edit");
+  }
+
+  function openDelete() {
+    reset();
+    setMode("delete");
   }
 
   function cancel() {
-    setEditing(false);
+    setMode(null);
     setError(null);
   }
 
@@ -57,27 +71,43 @@ export function EditPunchTimeButton({ eventId, occurredAt, hasConfirmPin }: { ev
     });
   }
 
-  function save() {
+  function saveEdit() {
     setError(null);
     startTransition(async () => {
       const res = await editPunchTimeAction(eventId, value, pin);
-      if (res.ok) setEditing(false);
+      if (res.ok) setMode(null);
       else setError(res.error ?? "No se pudo guardar.");
     });
   }
 
-  if (!editing) {
+  function confirmDelete() {
+    setError(null);
+    startTransition(async () => {
+      const res = await deletePunchAction(eventId, pin);
+      if (res.ok) setMode(null);
+      else setError(res.error ?? "No se pudo eliminar.");
+    });
+  }
+
+  if (mode === null) {
     return (
-      <button type="button" onClick={startEdit} className="text-[0.78rem] font-semibold text-admin-primary hover:underline">
-        Editar hora
-      </button>
+      <div className="flex gap-3">
+        <button type="button" onClick={openEdit} className={linkClass}>
+          Editar hora
+        </button>
+        <button type="button" onClick={openDelete} className={dangerLinkClass}>
+          Eliminar
+        </button>
+      </div>
     );
   }
 
   if (!pinReady) {
     return (
       <div className="flex flex-col items-start gap-1.5">
-        <p className="text-[0.76rem] text-admin-ink-soft">Primero crea tu NIP de confirmación (4 dígitos) para poder editar marcajes.</p>
+        <p className="text-[0.76rem] text-admin-ink-soft">
+          Primero crea tu NIP de confirmación (4 dígitos) para poder {mode === "edit" ? "editar" : "eliminar"} marcajes.
+        </p>
         <input type="password" inputMode="numeric" maxLength={6} placeholder="NIP" value={newPin} onChange={(e) => setNewPin(e.target.value)} className={inputClass} />
         <input
           type="password"
@@ -90,10 +120,28 @@ export function EditPunchTimeButton({ eventId, occurredAt, hasConfirmPin }: { ev
         />
         {error && <p className="text-[0.76rem] font-semibold text-admin-bad-text">{error}</p>}
         <div className="flex gap-3">
-          <button type="button" disabled={pending} onClick={createPin} className="text-[0.78rem] font-semibold text-admin-primary hover:underline disabled:opacity-60">
+          <button type="button" disabled={pending} onClick={createPin} className={linkClass}>
             {pending ? "Guardando…" : "Crear NIP"}
           </button>
-          <button type="button" disabled={pending} onClick={cancel} className="text-[0.78rem] font-semibold text-admin-ink-soft hover:underline disabled:opacity-60">
+          <button type="button" disabled={pending} onClick={cancel} className={cancelLinkClass}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "delete") {
+    return (
+      <div className="flex flex-col items-start gap-1.5">
+        <p className="text-[0.76rem] font-semibold text-admin-bad-text">¿Eliminar este marcaje? No se puede deshacer.</p>
+        <input type="password" inputMode="numeric" maxLength={6} placeholder="Tu NIP" value={pin} onChange={(e) => setPin(e.target.value)} className={inputClass} />
+        {error && <p className="text-[0.76rem] font-semibold text-admin-bad-text">{error}</p>}
+        <div className="flex gap-3">
+          <button type="button" disabled={pending} onClick={confirmDelete} className={dangerLinkClass}>
+            {pending ? "Eliminando…" : "Sí, eliminar"}
+          </button>
+          <button type="button" disabled={pending} onClick={cancel} className={cancelLinkClass}>
             Cancelar
           </button>
         </div>
@@ -107,10 +155,10 @@ export function EditPunchTimeButton({ eventId, occurredAt, hasConfirmPin }: { ev
       <input type="password" inputMode="numeric" maxLength={6} placeholder="Tu NIP" value={pin} onChange={(e) => setPin(e.target.value)} className={inputClass} />
       {error && <p className="text-[0.76rem] font-semibold text-admin-bad-text">{error}</p>}
       <div className="flex gap-3">
-        <button type="button" disabled={pending} onClick={save} className="text-[0.78rem] font-semibold text-admin-primary hover:underline disabled:opacity-60">
+        <button type="button" disabled={pending} onClick={saveEdit} className={linkClass}>
           {pending ? "Guardando…" : "Guardar"}
         </button>
-        <button type="button" disabled={pending} onClick={cancel} className="text-[0.78rem] font-semibold text-admin-ink-soft hover:underline disabled:opacity-60">
+        <button type="button" disabled={pending} onClick={cancel} className={cancelLinkClass}>
           Cancelar
         </button>
       </div>

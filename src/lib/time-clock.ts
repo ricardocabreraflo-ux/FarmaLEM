@@ -467,6 +467,23 @@ export async function editPunchTime(eventId: string, newOccurredAt: string): Pro
   return { employeeId: event.employee_id, eventType: event.event_type, previousOccurredAt: event.occurred_at };
 }
 
+export interface DeletePunchResult {
+  employeeId: string;
+  eventType: ClockEventType;
+  occurredAt: string;
+}
+
+/** Elimina un marcaje registrado por error (p. ej. le dieron clic a la persona equivocada). */
+export async function deletePunchEvent(eventId: string): Promise<DeletePunchResult> {
+  const { data: event, error: fetchErr } = await supabaseAdmin().from("time_clock_events").select().eq("id", eventId).single();
+  if (fetchErr || !event) throw new Error("No se encontró ese marcaje.");
+
+  const { error } = await supabaseAdmin().from("time_clock_events").delete().eq("id", eventId);
+  if (error) throw new Error(`No se pudo eliminar el marcaje: ${error.message}`);
+
+  return { employeeId: event.employee_id, eventType: event.event_type, occurredAt: event.occurred_at };
+}
+
 /** Todos los movimientos (Entrada y Salida) de un empleado entre dos fechas (inclusive) — para que vea su propio historial en Asistencia. */
 export async function listEventsForEmployeeRange(employeeId: string, startDate: string, endDate: string): Promise<TimeClockEvent[]> {
   const start = dayRange(startDate).start;

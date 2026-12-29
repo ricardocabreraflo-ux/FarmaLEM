@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdminSession } from "@/lib/admin-auth";
-import { editPunchTime } from "@/lib/time-clock";
+import { requireAdminSession, type Session } from "@/lib/admin-auth";
+import { deletePunchEvent, editPunchTime } from "@/lib/time-clock";
 import { getProfileById, setConfirmPin } from "@/lib/profiles";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { logAction } from "@/lib/history";
@@ -23,6 +23,17 @@ export async function setConfirmPinAction(pin: string, confirmPin: string): Prom
   return { ok: true };
 }
 
+/** Exige sesión de administración y verifica el NIP de confirmación antes de una acción sensible sobre un marcaje. */
+async function requireConfirmPin(confirmPin: string): Promise<{ ok: true; session: Session } | { ok: false; error: string }> {
+  const session = await requireAdminSession();
+  const admin = await getProfileById(session.uid);
+  if (!admin?.confirm_pin_hash) return { ok: false, error: "Primero crea tu NIP de confirmación." };
+  if (!confirmPin || !verifyPassword(confirmPin, admin.confirm_pin_hash)) {
+    return { ok: false, error: "NIP incorrecto." };
+  }
+  return { ok: true, session };
+}
+
 /**
  * `localDateTime` viene del input datetime-local tal cual lo capturó el
  * admin (hora de Ciudad de México, sin zona) — México está fijo en UTC-6
@@ -30,14 +41,9 @@ export async function setConfirmPinAction(pin: string, confirmPin: string): Prom
  * Pide el NIP de confirmación de administración antes de aplicar el cambio.
  */
 export async function editPunchTimeAction(eventId: string, localDateTime: string, confirmPin: string): Promise<EditPunchActionResult> {
-  const session = await requireAdminSession();
+  const check = await requireConfirmPin(confirmPin);
+  if (!check.ok) return check;
   if (!localDateTime) return { ok: false, error: "Falta la hora." };
-
-  const admin = await getProfileById(session.uid);
-  if (!admin?.confirm_pin_hash) return { ok: false, error: "Primero crea tu NIP de confirmación." };
-  if (!confirmPin || !verifyPassword(confirmPin, admin.confirm_pin_hash)) {
-    return { ok: false, error: "NIP incorrecto." };
-  }
 
   const newOccurredAt = new Date(`${localDateTime}:00-06:00`).toISOString();
   if (Number.isNaN(new Date(newOccurredAt).getTime())) return { ok: false, error: "Hora inválida." };
@@ -45,11 +51,28 @@ export async function editPunchTimeAction(eventId: string, localDateTime: string
   try {
     const { employeeId, eventType, previousOccurredAt } = await editPunchTime(eventId, newOccurredAt);
     const employee = await getProfileById(employeeId);
-    await logAction(session.uid, `Corrigió hora de ${eventType}`, `${employee?.full_name ?? "Empleado"}: ${previousOccurredAt} → ${newOccurredAt}`);
+    await logAction(check.session.uid, `Corrigió hora de ${eventType}`, `${employee?.full_name ?? "Empleado"}: ${previousOccurredAt} → ${newOccurredAt}`);
     revalidatePath("/admin/reloj/bitacora");
     revalidatePath("/admin/reloj/semana");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo editar el marcaje." };
+  }
+}
+
+/** Elimina un marcaje registrado por error (p. ej. le dieron clic a la persona equivocada). Pide el NIP de confirmación. */
+export async function deletePunchAction(eventId: string, confirmPin: string): Promise<EditPunchActionResult> {
+  const check = await requireConfirmPin(confirmPin);
+  if (!check.ok) return check;
+
+  try {
+    const { employeeId, eventType, occurredAt } = await deletePunchEvent(eventId);
+    const employee = await getProfileById(employeeId);
+    await logAction(check.session.uid, `Eliminó marcaje de ${eventType}`, `${employee?.full_name ?? "Empleado"}: ${occurredAt}`);
+    revalidatePath("/admin/reloj/bitacora");
+    revalidatePath("/admin/reloj/semana");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo eliminar el marcaje." };
   }
 }

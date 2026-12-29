@@ -6,7 +6,7 @@ import { listEventsForDate, mexicoCityToday } from "@/lib/time-clock";
 import { mapsLink } from "@/lib/geo";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DayPicker } from "@/components/admin/DayPicker";
-import { EditPunchTimeButton } from "@/components/admin/EditPunchTimeButton";
+import { PunchActions } from "@/components/admin/PunchActions";
 
 export const metadata: Metadata = { title: "Bitácora del reloj checador" };
 export const dynamic = "force-dynamic";
@@ -51,7 +51,7 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
                   <th className="px-5 py-3 font-medium">Movimiento</th>
                   <th className="px-5 py-3 font-medium">Puntualidad</th>
                   <th className="px-5 py-3 font-medium">Ubicación</th>
-                  <th className="px-5 py-3 font-medium">Corregir</th>
+                  <th className="px-5 py-3 font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -104,7 +104,7 @@ export default async function BitacoraRelojPage({ searchParams }: { searchParams
                       )}
                     </td>
                     <td className="px-5 py-3">
-                      <EditPunchTimeButton eventId={e.id} occurredAt={e.occurred_at} hasConfirmPin={hasConfirmPin} />
+                      <PunchActions eventId={e.id} occurredAt={e.occurred_at} hasConfirmPin={hasConfirmPin} />
                     </td>
                   </tr>
                 ))}
