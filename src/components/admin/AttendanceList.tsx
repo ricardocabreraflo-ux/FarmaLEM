@@ -5,7 +5,7 @@ import type { AttendanceRow } from "@/lib/attendance";
 import type { Profile } from "@/lib/profiles";
 import { deleteAttendanceAction, reassignAttendanceAction } from "@/app/admin/asistencia/actions";
 
-const PAID = new Set(["Asistió", "Cubrió turno"]);
+const PAID = new Set(["Asistió", "Cubrió turno", "Día festivo"]);
 const DEFAULT_RATE = 242.86;
 
 function fmtMoney(n: number) {

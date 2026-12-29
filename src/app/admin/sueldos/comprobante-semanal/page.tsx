@@ -11,7 +11,7 @@ import { PrintButton } from "@/components/admin/PrintButton";
 export const metadata: Metadata = { title: "Comprobante de pago semanal" };
 export const dynamic = "force-dynamic";
 
-const PAID_STATUSES = new Set(["Asistió", "Cubrió turno"]);
+const PAID_STATUSES = new Set(["Asistió", "Cubrió turno", "Día festivo"]);
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -80,9 +80,17 @@ export default async function ComprobanteSemanalPage({ searchParams }: { searchP
 
           return (
             <section key={e.id} className="mt-8 border-t-2 border-emerald-700 pt-4 [break-inside:avoid]">
-              <h3 className="font-display text-base text-slate-900">
-                {e.full_name} &middot; {e.shift}
-              </h3>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-base text-slate-900">
+                  {e.full_name} &middot; {e.shift}
+                </h3>
+                <Link
+                  href={`/admin/sueldos/comprobante-ticket?inicio=${monday}&empleado=${e.id}`}
+                  className="shrink-0 text-[0.8rem] font-semibold text-emerald-700 hover:underline print:hidden"
+                >
+                  Imprimir ticket &rarr;
+                </Link>
+              </div>
               <table className="mt-3 w-full text-left text-[0.86rem]">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">

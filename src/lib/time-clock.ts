@@ -431,6 +431,15 @@ export async function listEventsForDate(date: string): Promise<TimeClockEvent[]>
   return data as TimeClockEvent[];
 }
 
+/** Igual que listEventsForDate pero para un rango de días (inclusive) — para ver varios días/la semana de un jalón en la bitácora. */
+export async function listEventsForDateRange(startDate: string, endDate: string): Promise<TimeClockEvent[]> {
+  const start = dayRange(startDate).start;
+  const end = dayRange(endDate).end;
+  const { data, error } = await supabaseAdmin().from("time_clock_events").select().gte("occurred_at", start).lte("occurred_at", end).order("occurred_at", { ascending: true });
+  if (error) throw new Error(`No se pudo leer el reloj checador: ${error.message}`);
+  return data as TimeClockEvent[];
+}
+
 export interface EditPunchTimeResult {
   employeeId: string;
   eventType: ClockEventType;

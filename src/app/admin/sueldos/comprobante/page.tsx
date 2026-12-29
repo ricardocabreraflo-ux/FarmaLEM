@@ -10,7 +10,7 @@ import { PrintButton } from "@/components/admin/PrintButton";
 export const metadata: Metadata = { title: "Comprobante de sueldo y bono" };
 export const dynamic = "force-dynamic";
 
-const PAID_STATUSES = new Set(["Asistió", "Cubrió turno"]);
+const PAID_STATUSES = new Set(["Asistió", "Cubrió turno", "Día festivo"]);
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);

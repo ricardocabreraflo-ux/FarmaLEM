@@ -16,7 +16,7 @@ import { LatenessDiscountCheckbox } from "@/components/admin/LatenessDiscountChe
 export const metadata: Metadata = { title: "Sueldos y salarios" };
 export const dynamic = "force-dynamic";
 
-const PAID_STATUSES = new Set(["Asistió", "Cubrió turno"]);
+const PAID_STATUSES = new Set(["Asistió", "Cubrió turno", "Día festivo"]);
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -62,9 +62,16 @@ export default async function SueldosPage({ searchParams }: { searchParams: Prom
     activeEmployees.map(async (e) => ({ employee: e, weeks: await latenessWeeksThrough(e.id, through) }))
   );
 
-  const latenessRows = latenessByEmployeeRaw.flatMap(({ employee: e, weeks: all }) =>
-    all.filter((w) => monthWeekStarts.has(w.weekStart) && w.lateCount > 0).map((w) => ({ employeeId: e.id, employeeName: e.full_name, week: w }))
-  );
+  const latenessRows = latenessByEmployeeRaw.flatMap(({ employee: e, weeks: all }) => {
+    const byWeekStart = new Map(all.map((w) => [w.weekStart, w]));
+    return monthWeeks
+      .filter((mw) => mw.startDate <= through)
+      .map((mw) => ({
+        employeeId: e.id,
+        employeeName: e.full_name,
+        week: byWeekStart.get(mw.startDate) ?? { weekStart: mw.startDate, weekEnd: mw.endDate, lateCount: 0, chargeableCount: 0, charge: 0, discounted: false },
+      }));
+  });
   const pendingBeforeByEmployee = new Map<string, number>();
   const latenessByEmployee = new Map<string, number>();
   for (const { employee: e, weeks: all } of latenessByEmployeeRaw) {
@@ -177,7 +184,9 @@ export default async function SueldosPage({ searchParams }: { searchParams: Prom
                         {r.week.charge > 0 ? `-${fmtMoney(r.week.charge)}` : fmtMoney(0)}
                       </td>
                       <td className="px-5 py-3">
-                        <LatenessDiscountCheckbox employeeId={r.employeeId} employeeName={r.employeeName} weekStart={r.week.weekStart} initialDiscounted={r.week.discounted} />
+                        {r.week.charge > 0 && (
+                          <LatenessDiscountCheckbox employeeId={r.employeeId} employeeName={r.employeeName} weekStart={r.week.weekStart} initialDiscounted={r.week.discounted} />
+                        )}
                       </td>
                     </tr>
                   ))}

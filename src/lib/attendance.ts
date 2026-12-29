@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import type { Profile } from "@/lib/profiles";
 
 export type AttendanceStatus = "Asistió" | "Cubrió turno" | "Falta" | "Descanso" | "Cerrado" | "Día festivo";
-const PAID_STATUSES: AttendanceStatus[] = ["Asistió", "Cubrió turno"];
+const PAID_STATUSES: AttendanceStatus[] = ["Asistió", "Cubrió turno", "Día festivo"];
 
 export interface AttendanceRow {
   id: string;
@@ -126,6 +126,18 @@ export async function listHolidaysForMonth(month: string): Promise<Set<string>> 
     .lt("work_date", end);
   if (error) throw new Error(`No se pudieron leer los días festivos: ${error.message}`);
   return new Set((data as { work_date: string }[]).map((r) => r.work_date));
+}
+
+/** Todas las fechas de ese año marcadas como "Día festivo" (para alguna persona), en orden — para la lista del año completo. */
+export async function listHolidaysForYear(year: string): Promise<string[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("attendance")
+    .select("work_date")
+    .eq("status", "Día festivo")
+    .gte("work_date", `${year}-01-01`)
+    .lte("work_date", `${year}-12-31`);
+  if (error) throw new Error(`No se pudieron leer los días festivos: ${error.message}`);
+  return Array.from(new Set((data as { work_date: string }[]).map((r) => r.work_date))).sort();
 }
 
 /**

@@ -16,7 +16,7 @@ import { MonthPicker } from "@/components/admin/MonthPicker";
 export const metadata: Metadata = { title: "Asistencia" };
 export const dynamic = "force-dynamic";
 
-const PAID = new Set(["Asistió", "Cubrió turno"]);
+const PAID = new Set(["Asistió", "Cubrió turno", "Día festivo"]);
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
