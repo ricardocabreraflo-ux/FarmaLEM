@@ -37,7 +37,7 @@ export default async function DiasFestivosPage({ searchParams }: { searchParams:
         <HolidayCalendar month={month} initialHolidays={Array.from(holidays)} />
       </div>
 
-      <HolidayYearList year={year} initialHolidays={yearHolidays} />
+      <HolidayYearList key={yearHolidays.join(",")} year={year} initialHolidays={yearHolidays} />
     </AdminShell>
   );
 }
