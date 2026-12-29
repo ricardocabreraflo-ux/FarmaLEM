@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { upsertAttendance, listAttendanceForRange } from "@/lib/attendance";
 import { mexicoCityToday, mondayOf, addDays } from "@/lib/dates";
+import { getProfileById } from "@/lib/profiles";
 import type { Profile } from "@/lib/profiles";
 import { sendPunchWhatsAppNotification } from "@/lib/whatsapp";
 import { sendPushToAdmins, sendPushToEmployee } from "@/lib/push";
@@ -428,6 +429,42 @@ export async function listEventsForDate(date: string): Promise<TimeClockEvent[]>
   const { data, error } = await supabaseAdmin().from("time_clock_events").select().gte("occurred_at", start).lte("occurred_at", end).order("occurred_at", { ascending: true });
   if (error) throw new Error(`No se pudo leer el reloj checador: ${error.message}`);
   return data as TimeClockEvent[];
+}
+
+export interface EditPunchTimeResult {
+  employeeId: string;
+  eventType: ClockEventType;
+  previousOccurredAt: string;
+}
+
+/**
+ * Corrige la hora de un marcaje ya registrado (p. ej. no hubo luz y se
+ * capturó horas después) y recalcula puntualidad/salida anticipada con la
+ * hora corregida, igual que si hubiera marcado a esa hora desde el inicio.
+ */
+export async function editPunchTime(eventId: string, newOccurredAt: string): Promise<EditPunchTimeResult> {
+  const { data: event, error: fetchErr } = await supabaseAdmin().from("time_clock_events").select().eq("id", eventId).single();
+  if (fetchErr || !event) throw new Error("No se encontró ese marcaje.");
+
+  const employee = await getProfileById(event.employee_id);
+  if (!employee) throw new Error("No se encontró al empleado.");
+
+  const lateness = event.event_type === "Entrada" ? computeLateness(employee.shift, newOccurredAt) : null;
+  const earlyExit = event.event_type === "Salida" ? computeSalidaEarly(newOccurredAt) : null;
+
+  const { error } = await supabaseAdmin()
+    .from("time_clock_events")
+    .update({
+      occurred_at: newOccurredAt,
+      is_late: lateness?.isLate ?? null,
+      late_minutes: lateness?.lateMinutes ?? null,
+      is_early_exit: earlyExit?.isEarly ?? null,
+      early_exit_minutes: earlyExit?.minutesEarly ?? null,
+    })
+    .eq("id", eventId);
+  if (error) throw new Error(`No se pudo editar el marcaje: ${error.message}`);
+
+  return { employeeId: event.employee_id, eventType: event.event_type, previousOccurredAt: event.occurred_at };
 }
 
 /** Todos los movimientos (Entrada y Salida) de un empleado entre dos fechas (inclusive) — para que vea su propio historial en Asistencia. */
