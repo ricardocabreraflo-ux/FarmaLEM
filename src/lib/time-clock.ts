@@ -484,6 +484,58 @@ export async function deletePunchEvent(eventId: string): Promise<DeletePunchResu
   return { employeeId: event.employee_id, eventType: event.event_type, occurredAt: event.occurred_at };
 }
 
+export interface AddMissingPunchResult {
+  isLate: boolean | null;
+  lateMinutes: number | null;
+  isEarlyExit: boolean | null;
+  earlyExitMinutes: number | null;
+}
+
+/**
+ * Captura manualmente un marcaje que no quedó registrado (p. ej. no hubo luz
+ * o internet ese día) y calcula puntualidad/salida anticipada como si
+ * hubiera marcado a esa hora desde el reloj checador. No manda avisos de
+ * push/WhatsApp ni toca Asistencia — es solo para que la hora cuente en la
+ * bitácora y en el reporte semanal.
+ */
+export async function addMissingPunch(employeeId: string, eventType: ClockEventType, occurredAt: string): Promise<AddMissingPunchResult> {
+  const employee = await getProfileById(employeeId);
+  if (!employee) throw new Error("No se encontró al empleado.");
+
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date(occurredAt));
+  const { start, end } = dayRange(date);
+  const { count, error: countErr } = await supabaseAdmin()
+    .from("time_clock_events")
+    .select("id", { count: "exact", head: true })
+    .eq("employee_id", employeeId)
+    .eq("event_type", eventType)
+    .gte("occurred_at", start)
+    .lte("occurred_at", end);
+  if (countErr) throw new Error(`No se pudo verificar el día: ${countErr.message}`);
+  if ((count ?? 0) > 0) throw new Error(`Ya hay un marcaje de ${eventType} ese día — usa "Editar hora" en la bitácora para corregirlo.`);
+
+  const lateness = eventType === "Entrada" ? computeLateness(employee.shift, occurredAt) : null;
+  const earlyExit = eventType === "Salida" ? computeSalidaEarly(occurredAt) : null;
+
+  const { error } = await supabaseAdmin().from("time_clock_events").insert({
+    employee_id: employeeId,
+    event_type: eventType,
+    occurred_at: occurredAt,
+    is_late: lateness?.isLate ?? null,
+    late_minutes: lateness?.lateMinutes ?? null,
+    is_early_exit: earlyExit?.isEarly ?? null,
+    early_exit_minutes: earlyExit?.minutesEarly ?? null,
+  });
+  if (error) throw new Error(`No se pudo registrar el marcaje: ${error.message}`);
+
+  return {
+    isLate: lateness?.isLate ?? null,
+    lateMinutes: lateness?.lateMinutes ?? null,
+    isEarlyExit: earlyExit?.isEarly ?? null,
+    earlyExitMinutes: earlyExit?.minutesEarly ?? null,
+  };
+}
+
 /** Todos los movimientos (Entrada y Salida) de un empleado entre dos fechas (inclusive) — para que vea su propio historial en Asistencia. */
 export async function listEventsForEmployeeRange(employeeId: string, startDate: string, endDate: string): Promise<TimeClockEvent[]> {
   const start = dayRange(startDate).start;

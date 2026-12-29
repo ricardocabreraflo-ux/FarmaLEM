@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminSession, type Session } from "@/lib/admin-auth";
-import { deletePunchEvent, editPunchTime } from "@/lib/time-clock";
+import { addMissingPunch, deletePunchEvent, editPunchTime, type ClockEventType } from "@/lib/time-clock";
 import { getProfileById, setConfirmPin } from "@/lib/profiles";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { logAction } from "@/lib/history";
@@ -57,6 +57,39 @@ export async function editPunchTimeAction(eventId: string, localDateTime: string
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo editar el marcaje." };
+  }
+}
+
+/**
+ * Captura un marcaje que no quedó registrado (p. ej. no hubo luz o internet
+ * ese día) para que su hora cuente en la bitácora y en los retardos.
+ * `date` es la fecha (YYYY-MM-DD) y `localTime` la hora (HH:MM) capturadas
+ * por el admin — ambas en hora de Ciudad de México (UTC-6 fijo). Pide el NIP
+ * de confirmación de administración.
+ */
+export async function addMissingPunchAction(
+  employeeId: string,
+  date: string,
+  localTime: string,
+  eventType: ClockEventType,
+  confirmPin: string,
+): Promise<EditPunchActionResult> {
+  const check = await requireConfirmPin(confirmPin);
+  if (!check.ok) return check;
+  if (!localTime) return { ok: false, error: "Falta la hora." };
+
+  const occurredAt = new Date(`${date}T${localTime}:00-06:00`).toISOString();
+  if (Number.isNaN(new Date(occurredAt).getTime())) return { ok: false, error: "Hora inválida." };
+
+  try {
+    await addMissingPunch(employeeId, eventType, occurredAt);
+    const employee = await getProfileById(employeeId);
+    await logAction(check.session.uid, `Capturó ${eventType} faltante`, `${employee?.full_name ?? "Empleado"}: ${occurredAt}`);
+    revalidatePath("/admin/reloj/bitacora");
+    revalidatePath("/admin/reloj/semana");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo registrar el marcaje." };
   }
 }
 

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdminSession } from "@/lib/admin-auth";
-import { listProfiles } from "@/lib/profiles";
+import { getProfileById, listProfiles } from "@/lib/profiles";
 import { listEntradasForRange, mexicoCityToday } from "@/lib/time-clock";
 import { addDays, mondayOf } from "@/lib/dates";
 import { PrintButton } from "@/components/admin/PrintButton";
+import { AddMissingPunchButton } from "@/components/admin/AddMissingPunchButton";
 
 export const metadata: Metadata = { title: "Reporte semanal de entradas" };
 export const dynamic = "force-dynamic";
@@ -22,13 +23,15 @@ function entradaDate(iso: string) {
 }
 
 export default async function ReporteSemanalRelojPage({ searchParams }: { searchParams: Promise<{ inicio?: string }> }) {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const { inicio } = await searchParams;
   const monday = mondayOf(inicio || mexicoCityToday());
   const sunday = addDays(monday, 6);
+  const today = mexicoCityToday();
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 
-  const [profiles, entradas] = await Promise.all([listProfiles(), listEntradasForRange(monday, sunday)]);
+  const [admin, profiles, entradas] = await Promise.all([getProfileById(session.uid), listProfiles(), listEntradasForRange(monday, sunday)]);
+  const hasConfirmPin = !!admin?.confirm_pin_hash;
   const employees = profiles.filter((p) => p.active && p.role === "employee").sort((a, b) => a.shift.localeCompare(b.shift) || a.full_name.localeCompare(b.full_name));
 
   const firstEntradaByKey = new Map<string, string>();
@@ -88,7 +91,16 @@ export default async function ReporteSemanalRelojPage({ searchParams }: { search
                   const iso = firstEntradaByKey.get(`${emp.id}|${date}`);
                   return (
                     <td key={emp.id} className="py-1.5 pr-3 font-data tabular-nums text-slate-900">
-                      {iso ? entradaLabel(iso) : <span className="text-slate-400">—</span>}
+                      {iso ? (
+                        entradaLabel(iso)
+                      ) : date <= today ? (
+                        <>
+                          <AddMissingPunchButton employeeId={emp.id} date={date} hasConfirmPin={hasConfirmPin} />
+                          <span className="hidden text-slate-400 print:inline">—</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                   );
                 })}
